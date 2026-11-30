@@ -8,3 +8,6 @@ Base: 91bbbeaa787061cff2bb5b122794469af01d959a.
 - Day Trader Skill (3d0f4ef6986f4984b7c6bd46f7ff4f87744c3abd): alerta de preço de disparo único no feed atual, inspirado em trader-alerts, sem NYSE ou Yahoo; scanner, risco, orçamento e simulação locais existentes. Notícias, macroeconomia e integração autenticada pendentes. Sem envio de ordens.
  
 Gráfico interno usa apenas velas fechadas do feed atual; oculta marcações quando a leitura não está ao vivo. Fibonacci é intervalo de 60 barras, não previsão. Pivôs exigem duas velas posteriores já fechadas. O detector visual é isolado do motor de decisões. Nenhum dado sintético apresentado ao usuário como real. Testes de unidade adicionados; validar CI, instalação e interação em Windows antes de release.
+
+## Complemento
+Portado o filtro de contexto SMA50 do TraderAssistant, com MIT, restrito ao período selecionado e sem alterar a pontuação ou simulação. Adicionado CCI20 por fórmula padrão independente (referência TA-Lib CCI), sem afirmar paridade integral nem instalar TA-Lib. Testes de unidades adicionados.

@@ -1,4 +1,5 @@
 'use strict';
+const {trendContext}=require('./trader-context.cjs');
 const {geometry}=require('./geometry.cjs');
 const {wma}=require('./kandle-wma.cjs');
 const {patterns}=require('./patterns.cjs');
@@ -12,6 +13,6 @@ function analyze(candles) {
  const last=recent.at(-1), previous=recent.at(-2);
  const trend=last.close>recent[0].close?'alta':last.close<recent[0].close?'baixa':'lateral';
  const pattern=last.close>last.open&&previous.close<previous.open&&last.open<=previous.close&&last.close>=previous.open?'Engolfo de alta':last.close<last.open&&previous.close>previous.open&&last.open>=previous.close&&last.close<=previous.open?'Engolfo de baixa':'Sem engolfo';
- return {support,resistance,trend,pattern,close:last.close,epoch:last.epoch,indicators:{...indicators(candles),wma20:wma(candles.map(c=>c.close),20).at(-1)??null},patterns:patterns(candles),geometry:geometry(candles),chartBars:candles.slice(-60)};
+ return {support,resistance,trend,pattern,close:last.close,epoch:last.epoch,indicators:{...indicators(candles),wma20:wma(candles.map(c=>c.close),20).at(-1)??null},patterns:patterns(candles),context:trendContext(candles,trend),geometry:geometry(candles),chartBars:candles.slice(-60)};
 }
 module.exports={analyze};

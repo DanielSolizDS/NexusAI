@@ -18,7 +18,12 @@ function indicators(bars) {
   const lo=Math.min(...recent.map(c=>c.low)), hi=Math.max(...recent.map(c=>c.high));
   const window=prices.slice(-20), sma20=window.length===20?mean(window):null;
   const sd=sma20===null?null:Math.sqrt(mean(window.map(p=>(p-sma20)**2)));
-  return {sma20,ema9:ema(prices,9).at(-1)??null,rsi14:gain===undefined?null:loss===0?(gain===0?50:100):100-100/(1+gain/loss),
+  const typical=bars.slice(-20).map(c=>(c.high+c.low+c.close)/3);
+  const typicalMean=typical.length===20?mean(typical):null;
+  const deviation=typicalMean===null?null:mean(typical.map(p=>Math.abs(p-typicalMean)));
+  // Standard CCI formula; independent implementation, no native TA-Lib runtime.
+  const cci20=deviation===null?null:deviation===0?0:(typical.at(-1)-typicalMean)/(.015*deviation);
+  return {cci20,sma20,ema9:ema(prices,9).at(-1)??null,rsi14:gain===undefined?null:loss===0?(gain===0?50:100):100-100/(1+gain/loss),
     atr14:wilder(tr)??null,macd:macdSeries.at(-1)??null,signal:ema(macdSeries,9).at(-1)??null,
     momentum10:prices.length>10?last-prices.at(-11):null,stochastic14:recent.length===14&&hi>lo?100*(last-lo)/(hi-lo):null,
     upper:sma20===null?null:sma20+2*sd,lower:sma20===null?null:sma20-2*sd};

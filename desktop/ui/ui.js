@@ -32,9 +32,9 @@ function paint(update) {
   document.body.classList.toggle('offline',status!=='Ao vivo');
   if (!panel) el('selection').textContent=label || 'NexusAI';
   const message = analysis ? 'Tendência '+analysis.trend+' · '+(analysis.patterns?.join(', ') || analysis.pattern) : '';
-  el('analysis').textContent=analysis && panel ? message+' · Suporte '+analysis.support+' · Resistência '+analysis.resistance : message;
+  el('analysis').textContent=analysis && panel ? message+' · Suporte '+analysis.support+' · Resistência '+analysis.resistance+(analysis.context?' · '+analysis.context.state:'') : message;
   if (panel) {
-    const names={wma20:'WMA 20',sma20:'SMA 20',ema9:'EMA 9',rsi14:'RSI 14',atr14:'ATR 14',macd:'MACD',signal:'Sinal MACD',momentum10:'Momentum 10',stochastic14:'Estocástico %K',upper:'Bollinger superior',lower:'Bollinger inferior'};
+    const names={cci20:'CCI 20',wma20:'WMA 20',sma20:'SMA 20',ema9:'EMA 9',rsi14:'RSI 14',atr14:'ATR 14',macd:'MACD',signal:'Sinal MACD',momentum10:'Momentum 10',stochastic14:'Estocástico %K',upper:'Bollinger superior',lower:'Bollinger inferior'};
     el('metrics').replaceChildren(...Object.entries(analysis?.indicators || {}).map(([key,value])=>{
       const group=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
       dt.textContent=names[key];dd.textContent=value===null?'Aguardando velas':Number(value.toPrecision(6)).toLocaleString('pt-BR',{maximumSignificantDigits:6});
