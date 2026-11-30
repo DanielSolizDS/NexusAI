@@ -5,6 +5,14 @@ const { pathToFileURL } = require('node:url');
 const { Feed, PAIRS, PERIODS } = require('./core/feed.cjs');
 const { Journal } = require('./core/journal.cjs');
 let panel, hud, journal;
+let layout={display:'panel',corner:'NE',scale:1};
+function positionHud() {
+  if(!alive(hud) || !alive(panel))return;
+  const output=screen.getAllDisplays().find(d=>String(d.id)===layout.display) || screen.getDisplayMatching(panel.getBounds());
+  const a=output.workArea,w=Math.round(264*layout.scale),h=Math.round(202*layout.scale);
+  hud.webContents.setZoomFactor(layout.scale);
+  hud.setBounds({width:w,height:h,x:layout.corner.endsWith('E')?a.x+a.width-w-12:a.x+12,y:layout.corner.startsWith('S')?a.y+a.height-h-12:a.y+12});
+}
 const paper = require('./core/paper.cjs');
 let simulate=false;
 let storageError = '';
@@ -51,7 +59,7 @@ function trusted(event,w,name) {
 }
 ipcMain.handle('session:read',event=>{
   if (!trusted(event,panel,'index.html') && !trusted(event,hud,'hud.html')) throw Error('Origem inválida');
-  return {state,pairs:PAIRS,periods:PERIODS,selection:journal?.selection()};
+  return {state,displays:screen.getAllDisplays().map((d,i)=>({id:String(d.id),name:'Monitor '+(i+1)})),pairs:PAIRS,periods:PERIODS,selection:journal?.selection()};
 });
 ipcMain.handle('session:set',(event, selection)=>{
   if (!trusted(event,panel,'index.html')) throw Error('Origem inválida');
@@ -62,6 +70,7 @@ ipcMain.handle('session:set',(event, selection)=>{
     hud = create('hud.html',{x:area.x+area.width-280,y:area.y+24,width:264,height:188,
       frame:false,transparent:true,alwaysOnTop:true,focusable:false,skipTaskbar:true,resizable:false});
     hud.setIgnoreMouseEvents(true);
+    positionHud();
     hud.on('closed',()=>{hud=null;scanner.stop();feed.stop();});
   }
   if (journal) { try { journal.saveSelection(selection.pair,selection.period); } catch { storageError='Falha ao salvar preferências'; } }
@@ -77,6 +86,8 @@ else {
     session.defaultSession.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
     session.defaultSession.setPermissionCheckHandler(()=>false);
     panel = create('index.html',{width:1040,height:720,minWidth:640,minHeight:480});
+    screen.on('display-metrics-changed',positionHud);
+    screen.on('display-removed',positionHud);
     panel.webContents.on('render-process-gone',stop);
     panel.on('closed',()=>{stop();app.quit();});
   });
@@ -91,4 +102,14 @@ app.on('will-quit',()=>journal?.close());
 ipcMain.handle('scanner:read',event=>{
   if (!trusted(event,panel,'index.html')) throw Error('Origem inválida');
   return scanner.snapshot();
+});
+
+ipcMain.handle('hud:layout',(event,config)=>{
+  if(!trusted(event,panel,'index.html') || !config || !['NE','NW','SE','SW'].includes(config.corner) ||
+    ![0.8,1,1.25].includes(config.scale) || !(config.display==='panel' || screen.getAllDisplays().some(d=>String(d.id)===config.display))) throw Error('Layout inválido');
+  layout={display:config.display,corner:config.corner,scale:config.scale};positionHud();
+});
+ipcMain.handle('hud:speech',(event,on)=>{
+  if(!trusted(event,panel,'index.html') || typeof on!=='boolean')throw Error('Origem inválida');
+  if(alive(hud))hud.webContents.send('speech:state',on);
 });

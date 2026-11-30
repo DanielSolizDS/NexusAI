@@ -11,13 +11,16 @@ function narrate(text) {
   synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice=voice; utterance.lang='pt-BR'; utterance.volume=Number(el('volume').value); utterance.rate=Number(el('speed').value);
-  utterance.onerror=event=>{if(!['interrupted','canceled'].includes(event.error)) el('voiceStatus').textContent='Falha na narração';};
+  utterance.onstart=()=>window.nexus.speaking(true);
+  utterance.onend=()=>window.nexus.speaking(false);
+  utterance.onerror=event=>{window.nexus.speaking(false);if(!['interrupted','canceled'].includes(event.error)) el('voiceStatus').textContent='Falha na narração';};
   lastSpeech=text; synth.speak(utterance);
 }
 function paint({status,analysis,pair,period,totals,risk,storageError}) {
   const label = pair ? pair.slice(0,3)+'/'+pair.slice(3)+' · '+periods[period] : '';
   el('status').textContent=[status,risk,storageError].filter(Boolean).join(' · ');
   el('paper').textContent=totals?'Simulação local · '+totals.wins+' WIN · '+totals.losses+' LOSS'+(panel?' · '+totals.balance.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):''):'';
+  document.body.classList.toggle('offline',status!=='Ao vivo');
   if (!panel) el('selection').textContent=label || 'NexusAI';
   const message = analysis ? 'Tendência '+analysis.trend+' · '+(analysis.patterns?.join(', ') || analysis.pattern) : '';
   el('analysis').textContent=analysis && panel ? message+' · Suporte '+analysis.support+' · Resistência '+analysis.resistance : message;
@@ -35,8 +38,11 @@ function paint({status,analysis,pair,period,totals,risk,storageError}) {
   }
 }
 window.nexus.subscribe(paint);
-window.nexus.read().then(({state,pairs,periods:values,selection})=>{
+if(!panel)window.nexus.onSpeech(on=>document.body.classList.toggle('speaking',on));
+window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
   if (panel) {
+    for(const d of displays)el('display').add(new Option(d.name,d.id));
+    for(const key of ['display','corner','scale'])el(key).onchange=()=>window.nexus.layout({display:el('display').value,corner:el('corner').value,scale:Number(el('scale').value)}).catch(()=>{el('status').textContent='Monitor indisponível';});
     for(const p of pairs) el('pair').add(new Option(p.slice(0,3)+'/'+p.slice(3),p));
     for(const p of values) el('period').add(new Option(periods[p],p));
     if(selection && pairs.includes(selection.pair) && values.includes(selection.period)) {
