@@ -1,4 +1,5 @@
 'use strict';
+const {indicators} = require('./indicators.cjs');
 function analyze(candles) {
  if (!Array.isArray(candles)||candles.length<5) throw new Error('Dados insuficientes');
  for (let i=0;i<candles.length;i++) {
@@ -8,6 +9,6 @@ function analyze(candles) {
  const last=recent.at(-1), previous=recent.at(-2);
  const trend=last.close>recent[0].close?'alta':last.close<recent[0].close?'baixa':'lateral';
  const pattern=last.close>last.open&&previous.close<previous.open&&last.open<=previous.close&&last.close>=previous.open?'Engolfo de alta':last.close<last.open&&previous.close>previous.open&&last.open>=previous.close&&last.close<=previous.open?'Engolfo de baixa':'Sem engolfo';
- return {support,resistance,trend,pattern,epoch:last.epoch};
+ return {support,resistance,trend,pattern,epoch:last.epoch,indicators:indicators(candles)};
 }
 module.exports={analyze};

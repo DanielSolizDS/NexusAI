@@ -21,6 +21,12 @@ function paint({status,analysis,pair,period}) {
   const message = analysis ? 'Tendência '+analysis.trend+' · '+analysis.pattern : '';
   el('analysis').textContent=analysis && panel ? message+' · Suporte '+analysis.support+' · Resistência '+analysis.resistance : message;
   if (panel) {
+    const names={sma20:'SMA 20',ema9:'EMA 9',rsi14:'RSI 14',atr14:'ATR 14',macd:'MACD',signal:'Sinal MACD',momentum10:'Momentum 10',stochastic14:'Estocástico %K',upper:'Bollinger superior',lower:'Bollinger inferior'};
+    el('metrics').replaceChildren(...Object.entries(analysis?.indicators || {}).map(([key,value])=>{
+      const group=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+      dt.textContent=names[key];dd.textContent=value===null?'Aguardando velas':Number(value.toPrecision(6)).toLocaleString('pt-BR',{maximumSignificantDigits:6});
+      group.append(dt,dd);return group;
+    }));
     el('stamp').textContent=analysis ? label+' · fechamento '+new Date((analysis.epoch+period)*1000).toLocaleString('pt-BR') : '';
     if (status === 'Parado') {window.speechSynthesis?.cancel();lastSpeech='';}
     else narrate(message || status);

@@ -1,0 +1,26 @@
+'use strict';
+const mean = values => values.reduce((sum,x)=>sum+x,0)/values.length;
+function smoothed(values,period,alpha) {
+  if (values.length<period) return [];
+  const output=[mean(values.slice(0,period))];
+  for(const v of values.slice(period)) output.push(output.at(-1)+alpha*(v-output.at(-1)));
+  return output;
+}
+function indicators(bars) {
+  const prices=bars.map(c=>c.close), changes=prices.slice(1).map((p,i)=>p-prices[i]);
+  const ema=(values,n)=>smoothed(values,n,2/(n+1));
+  const wilder=values=>smoothed(values,14,1/14).at(-1);
+  const gain=wilder(changes.map(x=>Math.max(0,x))), loss=wilder(changes.map(x=>Math.max(0,-x)));
+  const tr=bars.slice(1).map((c,i)=>Math.max(c.high-c.low,Math.abs(c.high-prices[i]),Math.abs(c.low-prices[i])));
+  const fast=ema(prices,12), slow=ema(prices,26);
+  const macdSeries=slow.map((x,i)=>fast[i+14]-x);
+  const last=prices.at(-1), recent=bars.slice(-14);
+  const lo=Math.min(...recent.map(c=>c.low)), hi=Math.max(...recent.map(c=>c.high));
+  const window=prices.slice(-20), sma20=window.length===20?mean(window):null;
+  const sd=sma20===null?null:Math.sqrt(mean(window.map(p=>(p-sma20)**2)));
+  return {sma20,ema9:ema(prices,9).at(-1)??null,rsi14:gain===undefined?null:loss===0?(gain===0?50:100):100-100/(1+gain/loss),
+    atr14:wilder(tr)??null,macd:macdSeries.at(-1)??null,signal:ema(macdSeries,9).at(-1)??null,
+    momentum10:prices.length>10?last-prices.at(-11):null,stochastic14:recent.length===14&&hi>lo?100*(last-lo)/(hi-lo):null,
+    upper:sma20===null?null:sma20+2*sd,lower:sma20===null?null:sma20-2*sd};
+}
+module.exports={indicators};
