@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('nexus',{setHud:enabled=>ipcRenderer.invoke('hud:set',enabled)});
