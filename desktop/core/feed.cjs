@@ -74,6 +74,7 @@ class Feed {
     const rows = [];
     let lastMessage = this.clock(), lastQuote = 0, snapshot = false, lastClosed = 0, clockRequest = null, offset = null, lastLiveBucket = null;
     this.latency = null;
+    this.stale = false;
     this.report('Conectando');
     const retry = () => {
       if (socket !== this.socket) return;

@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {geometry}=require('./geometry.cjs');
+const {wma}=require('./kandle-wma.cjs');
+const {colorEvidence}=require('../ui/vision.js');
+const bars=[2,3,8,3,2,3,8,3,2].map((p,i)=>({epoch:i*60,high:p+1,low:p-1,close:p,open:p}));
+test('confirmed pivots, Fibonacci and double-top hypothesis',()=>{const g=geometry(bars);assert.equal(g.highs.length,2);assert.equal(g.fib[0].price,9);assert.equal(g.fib.at(-1).price,1);assert.ok(g.formations.includes('Topo duplo potencial'));assert.equal(g.lines[0].a.epoch,120);});
+test('unconfirmed edge cannot become pivot',()=>assert.equal(geometry(bars.slice(0,7)).highs.length,1));
+test('flat series does not invent Fibonacci',()=>assert.deepEqual(geometry([{epoch:0,high:2,low:2}]).fib,[]));
+test('Kandle weighted moving average',()=>assert.deepEqual(wma([1,2,3,4],3),[undefined,undefined,14/6,20/6]));
+test('visual color evidence is not candle count',()=>{assert.deepEqual(colorEvidence(new Uint8Array([200,20,20,255,20,200,20,255,20,20,20,255]),3,1),{green:1,red:1});assert.throws(()=>colorEvidence([],3,1));});

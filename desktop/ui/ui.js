@@ -2,7 +2,7 @@
 const el = id => document.getElementById(id);
 const panel = Boolean(el('start'));
 const periods = {60:'M1',300:'M5',900:'M15',3600:'H1'};
-let lastSpeech = '', running = false;
+let lastSpeech = '', running = false, marketState=null, alertRule=null;
 function narrate(text) {
   if (!panel || !el('voice').checked || lastSpeech === text) return;
   const synth = window.speechSynthesis;
@@ -16,7 +16,16 @@ function narrate(text) {
   utterance.onerror=event=>{window.nexus.speaking(false);if(!['interrupted','canceled'].includes(event.error)) el('voiceStatus').textContent='Falha na narração';};
   lastSpeech=text; synth.speak(utterance);
 }
-function paint({status,analysis,pair,period,totals,risk,storageError}) {
+function paint(update) {
+  const {status,analysis,pair,period,totals,risk,storageError}=update;
+  if(panel){
+    marketState=update; renderMarket(update);
+    if(alertRule&&status==='Ao vivo'&&analysis?.freshClose&&pair===alertRule.pair&&period===alertRule.period&&analysis.epoch>alertRule.epoch){
+      if(alertRule.side==='above'?analysis.close>=alertRule.price:analysis.close<=alertRule.price){
+        el('alertStatus').textContent='Alerta atingido: '+pair+' · '+analysis.close;alertRule=null;
+      }
+    }
+  }
   const label = pair ? pair.slice(0,3)+'/'+pair.slice(3)+' · '+periods[period] : '';
   el('status').textContent=[status,risk,storageError].filter(Boolean).join(' · ');
   el('paper').textContent=totals?'Simulação local · '+totals.wins+' WIN · '+totals.losses+' LOSS'+(panel?' · '+totals.balance.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):''):'';
@@ -25,7 +34,7 @@ function paint({status,analysis,pair,period,totals,risk,storageError}) {
   const message = analysis ? 'Tendência '+analysis.trend+' · '+(analysis.patterns?.join(', ') || analysis.pattern) : '';
   el('analysis').textContent=analysis && panel ? message+' · Suporte '+analysis.support+' · Resistência '+analysis.resistance : message;
   if (panel) {
-    const names={sma20:'SMA 20',ema9:'EMA 9',rsi14:'RSI 14',atr14:'ATR 14',macd:'MACD',signal:'Sinal MACD',momentum10:'Momentum 10',stochastic14:'Estocástico %K',upper:'Bollinger superior',lower:'Bollinger inferior'};
+    const names={wma20:'WMA 20',sma20:'SMA 20',ema9:'EMA 9',rsi14:'RSI 14',atr14:'ATR 14',macd:'MACD',signal:'Sinal MACD',momentum10:'Momentum 10',stochastic14:'Estocástico %K',upper:'Bollinger superior',lower:'Bollinger inferior'};
     el('metrics').replaceChildren(...Object.entries(analysis?.indicators || {}).map(([key,value])=>{
       const group=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
       dt.textContent=names[key];dd.textContent=value===null?'Aguardando velas':Number(value.toPrecision(6)).toLocaleString('pt-BR',{maximumSignificantDigits:6});
@@ -41,6 +50,15 @@ window.nexus.subscribe(paint);
 if(!panel)window.nexus.onSpeech(on=>document.body.classList.toggle('speaking',on));
 window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
   if (panel) {
+    for(const k of ['showLevels','showFib'])el(k).onchange=()=>{if(marketState)renderMarket(marketState);};
+    el('armAlert').onclick=()=>{const p=el('alertPrice').valueAsNumber,a=marketState?.analysis;if(!running||marketState.status!=='Ao vivo'||!a||!Number.isFinite(p)||p<=0){el('alertStatus').textContent='Inicie uma sessão com dados atuais e informe preço positivo.';return;}alertRule={price:p,side:el('alertSide').value,pair:marketState.pair,period:marketState.period,epoch:a.epoch};el('alertStatus').textContent='Alerta ativo para '+alertRule.pair;};
+    el('clearAlert').onclick=()=>{alertRule=null;el('alertStatus').textContent='Alerta cancelado.';};
+    el('visionFile').onchange=async()=>{
+      const f=el('visionFile').files[0],c=el('visionCanvas');c.hidden=true;
+      if(!f)return;
+      if(f.size>8000000||!['image/png','image/jpeg','image/webp'].includes(f.type)){el('visionStatus').textContent='Imagem não suportada (limite 8 MB).';return;}
+      try{const img=await createImageBitmap(f);const scale=Math.min(1,1000/img.width,1000/img.height);c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);img.close();const result=colorEvidence(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height);el('visionStatus').textContent='Pixels verdes: '+result.green+' · vermelhos: '+result.red+' · não são contagens de candles.';c.hidden=false;}catch{el('visionStatus').textContent='Não foi possível ler a imagem.';}finally{el('visionFile').value='';}
+    };
     for(const d of displays)el('display').add(new Option(d.name,d.id));
     for(const key of ['display','corner','scale'])el(key).onchange=()=>window.nexus.layout({display:el('display').value,corner:el('corner').value,scale:Number(el('scale').value)}).catch(()=>{el('status').textContent='Monitor indisponível';});
     for(const p of pairs) el('pair').add(new Option(p.slice(0,3)+'/'+p.slice(3),p));
@@ -99,7 +117,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
       el('start').disabled=el('stop').disabled=true;
       try {
         await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked,scan:el('scan').checked} : null);
-        running=active;
+        running=active;if(!active){alertRule=null;el('alertStatus').textContent='Alerta encerrado com a sessão.';}
       } catch {el('status').textContent='Falha ao controlar a sessão';}
       el('scannerPanel').hidden=!(running && el('scan').checked);
       el('scan').disabled=el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;

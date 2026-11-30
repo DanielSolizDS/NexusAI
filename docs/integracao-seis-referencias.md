@@ -1,0 +1,10 @@
+# Integração das seis referências — etapa 1
+Base: 91bbbeaa787061cff2bb5b122794469af01d959a.
+- Kandle (02eb2bc7c311d0727f34b8db182dd6dc53d813a1): função WMA portada de TypeScript para CommonJS, com licença MIT preservada. Gráfico interno próprio, níveis e Fibonacci inspirados nos recursos do Kandle; nenhum MCP ou acesso externo instalado.
+- ChartScanAI (58f71206969d59b5ee8d6b5b90e5ffd8ba6039ec): referência de análise de imagens. A inspeção local atual é heurística de cor, não YOLO. Pesos, dados de treinamento e licença Ultralytics precisam ser avaliados antes de distribuição. Sem captura de tela automática.
+- TraderAssistant (f3554c248e4c0de0f2c2c6808788d2182009728c): scanner e confluências já têm implementação local. O scorer original usa ações, diário/H1 e volume; não importado, não há volume Forex comparável no feed. Adaptação de filtros pendente.
+- TA-Lib (130b9e40906f010412e81a2f7a85932d9e7e3874): referência de indicadores; motor local existente, não é a biblioteca TA-Lib. Paridade numérica e empacotamento de dependências nativas pendentes.
+- TradingPatternScanner (57e5396c4c5446c8222ed01ca8ebeefc679d611e): CC BY-NC-SA 4.0, nenhum código importado. Detector independente de pivôs e hipóteses de topo/fundo duplo, sem alegar equivalência.
+- Day Trader Skill (3d0f4ef6986f4984b7c6bd46f7ff4f87744c3abd): alerta de preço de disparo único no feed atual, inspirado em trader-alerts, sem NYSE ou Yahoo; scanner, risco, orçamento e simulação locais existentes. Notícias, macroeconomia e integração autenticada pendentes. Sem envio de ordens.
+ 
+Gráfico interno usa apenas velas fechadas do feed atual; oculta marcações quando a leitura não está ao vivo. Fibonacci é intervalo de 60 barras, não previsão. Pivôs exigem duas velas posteriores já fechadas. O detector visual é isolado do motor de decisões. Nenhum dado sintético apresentado ao usuário como real. Testes de unidade adicionados; validar CI, instalação e interação em Windows antes de release.
