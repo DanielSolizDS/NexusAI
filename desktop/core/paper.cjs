@@ -1,6 +1,15 @@
 'use strict';
 // Virtual units are cents. Outcome uses two consecutive confirmed market closes.
 const BANK=100000, STAKE=500, PAYOUT=400, DAILY_STOP=2000, DAILY_TARGET=3000;
+const defaults=Object.freeze({dailyStop:DAILY_STOP,dailyTarget:DAILY_TARGET,maxTrades:20,maxStreak:3,minBars:2,maxDrawdown:2000});
+function riskSettings(input=defaults){
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Limites inválidos');
+ const keys=Object.keys(defaults);if(Object.keys(input).some(k=>!keys.includes(k)))throw Error('Limite desconhecido');
+ const r={...defaults,...input};
+ const bounds={dailyStop:[STAKE,DAILY_STOP],dailyTarget:[100,DAILY_TARGET],maxTrades:[1,20],maxStreak:[1,3],minBars:[2,20],maxDrawdown:[STAKE,2000]};
+ for(const [k,v] of Object.entries(r))if(!Number.isSafeInteger(v)||v<bounds[k][0]||v>bounds[k][1])throw Error('Limite fora do intervalo: '+k);
+ return r;
+}
 function installPaper(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS paper(
     pair TEXT NOT NULL, period INTEGER NOT NULL, epoch INTEGER NOT NULL,
@@ -12,7 +21,8 @@ function installPaper(db) {
 function cancel(db,reason) {
   db.prepare("UPDATE paper SET result='CANCELADA',reason=? WHERE result='ABERTA'").run(reason);
 }
-function onBar(db,pair,period,a) {
+function onBar(db,pair,period,a,settings=defaults) {
+  const limits=riskSettings(settings);
   const time=a.epoch+period, day=new Date(time*1000).toISOString().slice(0,10);
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -29,10 +39,15 @@ function onBar(db,pair,period,a) {
     const settled=dayRows.filter(r=>['WIN','LOSS','EMPATE'].includes(r.result));
     const daily=settled.reduce((sum,r)=>sum+r.pnl,0);
     const total=db.prepare('SELECT COALESCE(SUM(pnl),0) AS net FROM paper').get().net;
-    const reason=dayRows.length>=20?'Limite diário de operações':daily-STAKE < -DAILY_STOP?'Limite diário de perda':
-      daily>=DAILY_TARGET?'Meta diária':BANK+total<STAKE?'Saldo insuficiente':
-      settled.length>=3 && settled.slice(0,3).every(r=>r.result==='LOSS')?'Três perdas consecutivas':
-      dayRows.length && a.epoch-dayRows[0].epoch<2*period?'Intervalo entre simulações':'';
+    let cumulative=0,peak=0;
+    for(const row of settled.slice().reverse()){cumulative+=row.pnl;peak=Math.max(peak,cumulative);}
+    // Count consecutive losses across ties; a win resets the streak.
+    let streak=0;for(const row of settled){if(row.result==='WIN')break;if(row.result==='LOSS')streak++;}
+    const reason=dayRows.length>=limits.maxTrades?'Limite diário de operações':daily-STAKE < -limits.dailyStop?'Limite diário de perda':
+      daily>=limits.dailyTarget?'Meta diária':BANK+total<STAKE?'Saldo insuficiente':
+      streak>=limits.maxStreak?(limits.maxStreak===3?'Três perdas consecutivas':'Limite de perdas consecutivas'):
+      peak-daily+STAKE>limits.maxDrawdown?'Limite de drawdown diário':
+      dayRows.length && a.epoch+period-(dayRows[0].epoch+dayRows[0].period)<limits.minBars*period?'Intervalo entre simulações':'';
     const side=a.pattern==='Engolfo de alta' && a.trend==='alta'?'ALTA':
       a.pattern==='Engolfo de baixa' && a.trend==='baixa'?'BAIXA':null;
     if(side && !reason && !db.prepare("SELECT 1 FROM paper WHERE result='ABERTA'").get()) {
@@ -63,4 +78,4 @@ function catalog(db) {
   }
   return [...groups.values()];
 }
-module.exports={installPaper,onBar,cancel,summary,catalog};
+module.exports={installPaper,onBar,cancel,summary,catalog,riskSettings};

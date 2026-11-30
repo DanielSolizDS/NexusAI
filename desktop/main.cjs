@@ -14,7 +14,7 @@ function positionHud() {
   hud.setBounds({width:w,height:h,x:layout.corner.endsWith('E')?a.x+a.width-w-12:a.x+12,y:layout.corner.startsWith('S')?a.y+a.height-h-12:a.y+12});
 }
 const paper = require('./core/paper.cjs');
-let simulate=false;
+let simulate=false,limits=paper.riskSettings();
 let storageError = '';
 let state = {status:'Parado',analysis:null};
 const file = name => path.join(__dirname,'ui',name);
@@ -30,7 +30,7 @@ const feed = new Feed(update => {
   if (journal) {
     try {
       if (!update.analysis || storageError) paper.cancel(journal.db,storageError || update.status);
-      else if (simulate && update.analysis.freshClose) risk=paper.onBar(journal.db,update.pair,update.period,update.analysis);
+      else if (simulate && update.analysis.freshClose) risk=paper.onBar(journal.db,update.pair,update.period,update.analysis,limits);
       totals=paper.summary(journal.db);
     } catch { simulate=false; storageError='Falha no registro · simulação interrompida'; }
   }
@@ -65,6 +65,7 @@ ipcMain.handle('session:set',(event, selection)=>{
   if (!trusted(event,panel,'index.html')) throw Error('Origem inválida');
   if (selection === null) {stop(); return;}
   if (!selection || !PAIRS.includes(selection.pair) || !PERIODS.includes(selection.period)) throw Error('Seleção inválida');
+  limits=paper.riskSettings(selection.risk);
   if (!alive(hud)) {
     const area = screen.getDisplayMatching(panel.getBounds()).workArea;
     hud = create('hud.html',{x:area.x+area.width-280,y:area.y+24,width:264,height:188,

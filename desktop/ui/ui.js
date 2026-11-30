@@ -163,15 +163,21 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
     };
     el('diagRefresh').onclick=()=>el('refresh').click();
     el('voice').onchange=()=>{if(!el('voice').checked)window.speechSynthesis?.cancel();lastSpeech='';};
+    const riskKeys=['dailyStop','dailyTarget','maxTrades','maxStreak','minBars','maxDrawdown'];
+    function readRisk(){
+      const r={};
+      for(const k of riskKeys){const input=el(k);if(!input.checkValidity()||!Number.isInteger(input.valueAsNumber))throw Error('Confira os limites de gerenciamento.');r[k]=input.valueAsNumber*(['dailyStop','dailyTarget','maxDrawdown'].includes(k)?100:1);}
+      return r;
+    }
     async function set(active) {
       el('start').disabled=el('stop').disabled=true;
       try {
-        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked,scan:el('scan').checked} : null);
+        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked,scan:el('scan').checked,risk:readRisk()} : null);
         running=active;if(!active){alertRule=null;el('alertStatus').textContent='Alerta encerrado com a sessão.';}
-      } catch {el('status').textContent='Falha ao controlar a sessão';}
+      } catch (e) {el('status').textContent='Falha ao controlar a sessão: '+(e.message||'verifique os limites');}
       el('scannerPanel').hidden=!(running && el('scan').checked);
       el('scan').disabled=el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;
-      el('stop').disabled=!running;
+      el('stop').disabled=!running;for(const k of riskKeys)el(k).disabled=running;
     }
     el('start').disabled=false;
     el('start').onclick=()=>set(true); el('stop').onclick=()=>set(false);
