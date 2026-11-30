@@ -1,0 +1,1 @@
+const status=document.getElementById('status');async function set(enabled){try{const active=await window.nexus.setHud(enabled);status.textContent=active?'HUD ativo — sem dados de mercado':'Parado';}catch(e){status.textContent='Falha ao controlar HUD';}}document.getElementById('start').onclick=()=>set(true);document.getElementById('stop').onclick=()=>set(false);
