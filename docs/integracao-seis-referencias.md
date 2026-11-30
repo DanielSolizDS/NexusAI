@@ -14,3 +14,6 @@ Portado o filtro de contexto SMA50 do TraderAssistant, com MIT, restrito ao per�
 
 ## Interface e indicadores
 Menu de navegação real para seções existentes; HUD vetorial próprio; seleção de voz local pt-BR; exposição das parcelas de confluência; ADX/DI de Wilder com testes de aquecimento e casos analíticos. Não é paridade certificada TA-Lib. Falhas de persistência suspendem novas simulações. O HUD mantém passagem de cliques integral; controles continuam no painel. Sem novas dependências ou APIs autenticadas.
+
+## Visão assistida e formações
+Inspeção de componentes de cor em imagem recortada, com calibração linear manual por dois pontos e marcação de nível informado pelo usuário. Dados permanecem na memória e podem ser limpos. Sem captura contínua, OCR, YOLO, reconhecimento de preço ou sobreposição na corretora; não afeta o motor de simulação. Geometria própria ampliada com hipóteses de triângulos, cunhas, canais e ombro-cabeça-ombro; pivôs exigem confirmação e não constituem sinais de vitória. Limiares experimentais, validação com mercado real pendente.

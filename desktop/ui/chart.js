@@ -16,5 +16,5 @@ function renderMarket(state){
  for(let i=0;i<rows.length;i++){const c=rows[i],color=c.close>=c.open?'#50dbb1':'#f47b8b';add('line',{x1:x(i),x2:x(i),y1:y(c.high),y2:y(c.low),stroke:color});add('rect',{x:x(i)-dx*.3,y:Math.min(y(c.open),y(c.close)),width:dx*.6,height:Math.max(1,Math.abs(y(c.open)-y(c.close))),fill:color});}
  if(document.getElementById('showLevels').checked){level(a.support,'Suporte','#6ee7b7');level(a.resistance,'Resistência','#fb9ca8');for(const line of a.geometry.lines){const i=byEpoch.get(line.a.epoch),j=byEpoch.get(line.b.epoch);if(i!==undefined&&j!==undefined)add('line',{x1:x(i),x2:x(j),y1:y(line.a.price),y2:y(line.b.price),stroke:'#a7a9ff','stroke-width':2});}}
  if(document.getElementById('showFib').checked)for(const f of a.geometry.fib)level(f.price,String(Math.round(f.ratio*1000)/10)+'%','#e0bd77');
- document.getElementById('chartInfo').textContent='Deriv pública · somente velas fechadas · gráfico interno · '+(a.geometry.formations.join(' / ')||'Sem formação dupla confirmada por pivôs');
+ document.getElementById('chartInfo').textContent='Deriv pública · somente velas fechadas · gráfico interno · '+(a.geometry.formations.join(' / ')||'Nenhuma formação potencial identificada');
 }

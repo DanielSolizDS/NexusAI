@@ -59,11 +59,45 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
     for(const k of ['showLevels','showFib'])el(k).onchange=()=>{if(marketState)renderMarket(marketState);};
     el('armAlert').onclick=()=>{const p=el('alertPrice').valueAsNumber,a=marketState?.analysis;if(!running||marketState.status!=='Ao vivo'||!a||!Number.isFinite(p)||p<=0){el('alertStatus').textContent='Inicie uma sessão com dados atuais e informe preço positivo.';return;}alertRule={price:p,side:el('alertSide').value,pair:marketState.pair,period:marketState.period,epoch:a.epoch};el('alertStatus').textContent='Alerta ativo para '+alertRule.pair;};
     el('clearAlert').onclick=()=>{alertRule=null;el('alertStatus').textContent='Alerta cancelado.';};
+    let visionImage=null,visionBoxes=[],anchors=[],picking=false,markedY=null,visionGeneration=0;
+    const c=el('visionCanvas'),ctx=c.getContext('2d');
+    function redrawVision(){
+      if(!visionImage)return;
+      ctx.putImageData(visionImage,0,0);
+      ctx.lineWidth=1;
+      for(const b of visionBoxes){ctx.strokeStyle=b.color==='green'?'#8bffe2':'#ffb4b8';ctx.strokeRect(b.x,b.y,b.w,b.h);}
+      ctx.strokeStyle='#70d5ff';ctx.setLineDash([5,4]);for(const p of anchors){ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(c.width,p);ctx.stroke();}
+      ctx.setLineDash([]);
+      if(markedY!==null){ctx.strokeStyle='#f3ca70';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,markedY);ctx.lineTo(c.width,markedY);ctx.stroke();}
+    }
+    function resetVision(){
+      visionGeneration++;visionImage=null;visionBoxes=[];anchors=[];picking=false;markedY=null;c.width=1;c.height=1;c.hidden=true;el('calibrationPanel').hidden=true;el('anchors').textContent='Sem calibração.';el('calibrationStatus').textContent='';for(const id of ['priceTop','priceBottom','visionLevel'])el(id).value='';
+    }
+    el('clearVision').onclick=()=>{resetVision();el('visionStatus').textContent='Imagem removida da memória.';};
+    el('pickAnchors').onclick=()=>{if(!visionImage)return;anchors=[];markedY=null;picking=true;el('anchors').textContent='Clique primeiro no ponto superior.';el('calibrationStatus').textContent='';redrawVision();};
+    c.onclick=e=>{
+      if(!picking||!visionImage)return;
+      const r=c.getBoundingClientRect(),y=Math.max(0,Math.min(c.height-1,Math.round((e.clientY-r.top)*c.height/r.height)));
+      if(anchors.length===1&&y<=anchors[0]){el('anchors').textContent='O segundo ponto precisa estar abaixo do primeiro.';return;}
+      anchors.push(y);if(anchors.length===2)picking=false;
+      el('anchors').textContent=anchors.length===1?'Clique agora no ponto inferior.':'Dois pontos selecionados. Informe os preços.';redrawVision();
+    };
+    for(const id of ['priceTop','priceBottom','visionLevel'])el(id).oninput=()=>{markedY=null;el('calibrationStatus').textContent='';redrawVision();};
+    el('markVision').onclick=()=>{
+      try{if(!visionImage||anchors.length!==2)throw Error('Selecione dois pontos.');markedY=calibratedY({y:anchors[0],price:el('priceTop').valueAsNumber},{y:anchors[1],price:el('priceBottom').valueAsNumber},el('visionLevel').valueAsNumber,c.height);el('calibrationStatus').textContent='Nível manual marcado na imagem. Não é uma cotação ao vivo.';}
+      catch(e){markedY=null;el('calibrationStatus').textContent=e.message;}redrawVision();
+    };
     el('visionFile').onchange=async()=>{
-      const f=el('visionFile').files[0],c=el('visionCanvas');c.hidden=true;
-      if(!f)return;
+      const f=el('visionFile').files[0];el('visionFile').value='';if(!f)return;resetVision();const token=visionGeneration;
       if(f.size>8000000||!['image/png','image/jpeg','image/webp'].includes(f.type)){el('visionStatus').textContent='Imagem não suportada (limite 8 MB).';return;}
-      try{const img=await createImageBitmap(f);const scale=Math.min(1,1000/img.width,1000/img.height);c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);img.close();const result=colorEvidence(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height);el('visionStatus').textContent='Pixels verdes: '+result.green+' · vermelhos: '+result.red+' · não são contagens de candles.';c.hidden=false;}catch{el('visionStatus').textContent='Não foi possível ler a imagem.';}finally{el('visionFile').value='';}
+      try{
+        const img=await createImageBitmap(f);
+        if(token!==visionGeneration){img.close();return;}
+        if(img.width*img.height>24000000){img.close();throw Error('Imagem excede o limite de resolução.');}
+        const scale=Math.min(1,1000/img.width,1000/img.height);c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));ctx.drawImage(img,0,0,c.width,c.height);img.close();
+        visionImage=ctx.getImageData(0,0,c.width,c.height);visionBoxes=visualCandidates(visionImage.data,c.width,c.height);
+        el('visionStatus').textContent=visionBoxes.length+' formas candidatas de cor · inspeção heurística, não contagem de candles.';c.hidden=false;el('calibrationPanel').hidden=false;redrawVision();
+      }catch(e){if(token===visionGeneration){resetVision();el('visionStatus').textContent='Não foi possível analisar a imagem.';}}
     };
     for(const d of displays)el('display').add(new Option(d.name,d.id));
     for(const key of ['display','corner','scale'])el(key).onchange=()=>window.nexus.layout({display:el('display').value,corner:el('corner').value,scale:Number(el('scale').value)}).catch(()=>{el('status').textContent='Monitor indisponível';});
