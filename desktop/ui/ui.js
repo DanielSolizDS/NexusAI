@@ -27,10 +27,34 @@ function paint({status,analysis,pair,period}) {
   }
 }
 window.nexus.subscribe(paint);
-window.nexus.read().then(({state,pairs,periods:values})=>{
+window.nexus.read().then(({state,pairs,periods:values,selection})=>{
   if (panel) {
     for(const p of pairs) el('pair').add(new Option(p.slice(0,3)+'/'+p.slice(3),p));
     for(const p of values) el('period').add(new Option(periods[p],p));
+    if(selection && pairs.includes(selection.pair) && values.includes(selection.period)) {
+      el('pair').value=selection.pair; el('period').value=selection.period;
+    }
+    let records=[];
+    el('refresh').onclick=async()=>{
+      try {
+        const {rows,error,memoryMB,version}=await window.nexus.history();
+        records=rows;
+        el('diagnosis').textContent='Versão '+version+' · Processo principal '+memoryMB+' MB · '+(error || rows.length+' registros exibidos');
+        el('records').replaceChildren(...rows.map(r=>{
+          const li=document.createElement('li');
+          li.textContent=[new Date(r.epoch*1000).toLocaleString('pt-BR'),r.pair,periods[r.period],r.trend,r.pattern].join(' · ');
+          return li;
+        }));
+        el('csv').disabled=!rows.length;
+      } catch {el('diagnosis').textContent='Falha ao consultar o banco';}
+    };
+    el('csv').onclick=()=>{
+      const fields=['pair','period','epoch','source','strategy','trend','support','resistance','pattern'];
+      const csv=[fields.join(','),...records.map(row=>fields.map(key=>row[key]).join(','))].join('\r\n');
+      const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+      const link=document.createElement('a');link.download='nexus-analises.csv';link.href=url;link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
     window.speechSynthesis?.getVoices();
     el('voice').onchange=()=>{if(!el('voice').checked)window.speechSynthesis?.cancel();lastSpeech='';};
     async function set(active) {

@@ -3,12 +3,17 @@ const { app, BrowserWindow, ipcMain, session, screen } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Feed, PAIRS, PERIODS } = require('./core/feed.cjs');
-let panel, hud;
+const { Journal } = require('./core/journal.cjs');
+let panel, hud, journal;
+let storageError = '';
 let state = {status:'Parado',analysis:null};
 const file = name => path.join(__dirname,'ui',name);
 const alive = window => window && !window.isDestroyed();
 const feed = new Feed(update => {
-  state = update;
+  if (update.analysis && journal) {
+    try { journal.record(update); } catch { storageError = 'Falha ao gravar histórico'; }
+  }
+  state = {...update,storageError};
   for (const w of [panel,hud]) if (alive(w)) w.webContents.send('session:update',state);
 });
 function create(name, options) {
@@ -32,7 +37,7 @@ function trusted(event,w,name) {
 }
 ipcMain.handle('session:read',event=>{
   if (!trusted(event,panel,'index.html') && !trusted(event,hud,'hud.html')) throw Error('Origem inválida');
-  return {state,pairs:PAIRS,periods:PERIODS};
+  return {state,pairs:PAIRS,periods:PERIODS,selection:journal?.selection()};
 });
 ipcMain.handle('session:set',(event, selection)=>{
   if (!trusted(event,panel,'index.html')) throw Error('Origem inválida');
@@ -45,12 +50,14 @@ ipcMain.handle('session:set',(event, selection)=>{
     hud.setIgnoreMouseEvents(true);
     hud.on('closed',()=>{hud=null;feed.stop();});
   }
+  if (journal) { try { journal.saveSelection(selection.pair,selection.period); } catch { storageError='Falha ao salvar preferências'; } }
   feed.start(selection.pair,selection.period);
 });
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',()=>{if(alive(panel)){panel.restore();panel.focus();}});
   app.whenReady().then(()=>{
+    try { journal = new Journal(path.join(app.getPath('userData'),'nexus.sqlite')); } catch { storageError='Banco local indisponível'; }
     session.defaultSession.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
     session.defaultSession.setPermissionCheckHandler(()=>false);
     panel = create('index.html',{width:1040,height:720,minWidth:640,minHeight:480});
@@ -59,3 +66,9 @@ else {
   });
 }
 app.on('window-all-closed',()=>app.quit());
+
+ipcMain.handle('history:read',event=>{
+  if (!trusted(event,panel,'index.html')) throw Error('Origem inválida');
+  return {rows:journal?.recent() || [], error:storageError, memoryMB:Math.round(process.memoryUsage().rss/1048576), version:app.getVersion()};
+});
+app.on('will-quit',()=>journal?.close());
