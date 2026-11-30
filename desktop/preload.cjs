@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('nexus',{
   speaking:on=>ipcRenderer.invoke('hud:speech',on),
   onSpeech:listener=>ipcRenderer.on('speech:state',(_event,on)=>listener(on)),
   scanner:()=>ipcRenderer.invoke('scanner:read'),
+  research:(pair,period)=>ipcRenderer.invoke('research:run',pair,period),
   history:()=>ipcRenderer.invoke('history:read'),
   read:()=>ipcRenderer.invoke('session:read'),
   set:selection=>ipcRenderer.invoke('session:set',selection),

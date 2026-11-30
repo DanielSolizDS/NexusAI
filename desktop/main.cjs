@@ -113,3 +113,8 @@ ipcMain.handle('hud:speech',(event,on)=>{
   if(!trusted(event,panel,'index.html') || typeof on!=='boolean')throw Error('Origem inválida');
   if(alive(hud))hud.webContents.send('speech:state',on);
 });
+
+ipcMain.handle('research:run',(event,pair,period)=>{
+  if(!trusted(event,panel,'index.html') || !PAIRS.includes(pair) || !PERIODS.includes(period) || !journal) throw Error('Pesquisa indisponível');
+  return require('./core/backtest.cjs').evaluate(journal.series(pair,period),period);
+});

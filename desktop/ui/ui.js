@@ -57,6 +57,14 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
         }));
       } catch {el('scanner').textContent='Scanner indisponível';}
     },3000);
+    el('backtest').onclick=async()=>{
+      try {
+        const data=await window.nexus.research(el('pair').value,Number(el('period').value));
+        el('segments').replaceChildren(...data.map(r=>{
+          const li=document.createElement('li');li.textContent=r.name+' · '+r.bars+' velas · '+r.wins+' WIN / '+r.losses+' LOSS / '+r.ties+' empates · resultado virtual R$ '+r.net.toFixed(2)+' · drawdown R$ '+r.drawdown.toFixed(2);return li;
+        }));
+      }catch{el('segments').textContent='Pesquisa local indisponível';}
+    };
     let records=[];
     el('refresh').onclick=async()=>{
       try {
