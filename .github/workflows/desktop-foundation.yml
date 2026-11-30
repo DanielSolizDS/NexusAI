@@ -19,7 +19,7 @@ jobs:
           node-version: '22'
       - run: npm test
       - name: Resolve dependency lock for review
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: npm install --package-lock-only --ignore-scripts --save-dev --save-exact electron@latest electron-builder@latest --no-fund
       - name: Export resolved public dependency graph
         shell: bash
         run: gzip -c package-lock.json | base64 -w 3000
@@ -63,3 +63,12 @@ jobs:
             desktop/dist/NexusAI-Portable-x64.zip
             desktop/dist/SHA256SUMS.txt
           if-no-files-found: error
+  public-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node desktop/scripts/public-feed.cjs
