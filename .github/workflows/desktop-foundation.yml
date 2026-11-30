@@ -42,7 +42,7 @@ jobs:
           $appPath = Join-Path $dest 'NexusAI.exe'
           if (!(Test-Path $appPath)) { throw "Installed executable missing" }
           foreach ($run in 1..2) {
-            $app = Start-Process $appPath -PassThru
+            $app = Start-Process $appPath -ArgumentList '--force-renderer-accessibility' -PassThru
             $ready = $false
             foreach ($i in 1..60) {
               Start-Sleep -Milliseconds 500
@@ -51,6 +51,7 @@ jobs:
               if ($app.MainWindowTitle -eq 'NexusAI Desktop' -and $app.Responding) { $ready = $true; break }
             }
             if (!$ready) { throw "Main window failed to open" }
+            if ($run -eq 1) { & ./scripts/installed-ui.ps1 -ProcessId $app.Id }
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw "Application failed to close" }
           }
           $uninstaller = Get-Item (Join-Path $dest 'Uninstall NexusAI.exe')

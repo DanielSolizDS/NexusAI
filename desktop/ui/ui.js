@@ -54,8 +54,15 @@ window.nexus.read().then(({state,pairs,periods:values,selection})=>{
     let records=[];
     el('refresh').onclick=async()=>{
       try {
-        const {rows,error,memoryMB,version}=await window.nexus.history();
+        const {rows,catalog,error,memoryMB,version}=await window.nexus.history();
         records=rows;
+        el('catalog').replaceChildren(...catalog.map(g=>{
+          const li=document.createElement('li'), decided=g.wins+g.losses;
+          const rate=decided?(100*g.wins/decided).toFixed(1)+'%':'—';
+          li.textContent=g.pair+' '+periods[g.period]+' · '+g.n+' liquidadas · '+g.wins+' WIN / '+g.losses+' LOSS / '+g.ties+' empates · acerto '+rate+' · resultado R$ '+(g.net/100).toFixed(2)+' · drawdown R$ '+(g.drawdown/100).toFixed(2)+' · maior sequência de perdas '+g.maxStreak;
+          return li;
+        }));
+        if(!catalog.length)el('catalog').textContent='Aguardando simulações registradas.';
         el('diagnosis').textContent='Versão '+version+' · Processo principal '+memoryMB+' MB · '+(error || rows.length+' registros exibidos');
         el('records').replaceChildren(...rows.map(r=>{
           const li=document.createElement('li');

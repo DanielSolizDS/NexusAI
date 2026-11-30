@@ -47,4 +47,20 @@ function summary(db) {
     COALESCE(SUM(result='EMPATE'),0) ties, COALESCE(SUM(pnl),0) net FROM paper`).get();
   return {...row,balance:(BANK+row.net)/100};
 }
-module.exports={installPaper,onBar,cancel,summary};
+function catalog(db) {
+  const rows=db.prepare('SELECT * FROM paper ORDER BY epoch,pair,period').all();
+  const groups=new Map();
+  for(const r of rows) {
+    const key=r.pair+'/'+r.period;
+    if(!groups.has(key)) groups.set(key,{pair:r.pair,period:r.period,n:0,wins:0,losses:0,ties:0,cancelled:0,net:0,peak:0,drawdown:0,streak:0,maxStreak:0});
+    const g=groups.get(key);
+    if(r.result==='CANCELADA'){g.cancelled++;continue;}
+    if(r.result==='ABERTA') continue;
+    g.n++;g.net+=r.pnl;g.peak=Math.max(g.peak,g.net);g.drawdown=Math.max(g.drawdown,g.peak-g.net);
+    if(r.result==='WIN')g.wins++;else if(r.result==='LOSS')g.losses++;else g.ties++;
+    if(r.result==='LOSS')g.streak++;else if(r.result==='WIN')g.streak=0;
+    g.maxStreak=Math.max(g.maxStreak,g.streak);
+  }
+  return [...groups.values()];
+}
+module.exports={installPaper,onBar,cancel,summary,catalog};
