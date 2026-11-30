@@ -37,7 +37,7 @@ class Scanner {
     return [...this.rows.values()].map(r=>{
       const stale=this.clock()-r.seen>30000;
       return {...r,analysis:stale?null:r.analysis,status:stale?'Leitura expirada':r.status};
-    }).sort((a,b)=>Number(Boolean(b.analysis))-Number(Boolean(a.analysis)) || a.pair.localeCompare(b.pair));
+    }).sort((a,b)=>Number(Boolean(b.analysis))-Number(Boolean(a.analysis)) || (b.analysis?.confluence?.score??-1)-(a.analysis?.confluence?.score??-1) || a.pair.localeCompare(b.pair));
   }
 }
 module.exports={Scanner};

@@ -1,5 +1,6 @@
 'use strict';
 const { analyze } = require('./analysis.cjs');
+const {confluence}=require('./confluence.cjs');
 const ENDPOINT = 'wss://api.derivws.com/trading/v1/options/ws/public';
 const PAIRS = ['EURUSD','GBPUSD','AUDCAD','AUDUSD','USDJPY','USDCAD','EURJPY','EURGBP','USDBRL'];
 const PERIODS = [60, 300, 900, 3600];
@@ -101,7 +102,9 @@ class Feed {
           const closed = rows.slice(0,-1);
           if (closed.length < 5) this.report('Aguardando cinco velas fechadas');
           else if (closed.at(-1).epoch !== lastClosed || this.stale) {
-            this.report('Ao vivo',analyze(closed));
+            const analysis=analyze(closed);
+            analysis.confluence=confluence(closed,period,analysis);
+            this.report('Ao vivo',analysis);
             lastClosed = closed.at(-1).epoch;
           }
           this.stale = false;

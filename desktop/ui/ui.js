@@ -28,6 +28,7 @@ function paint({status,analysis,pair,period,totals,risk,storageError}) {
       dt.textContent=names[key];dd.textContent=value===null?'Aguardando velas':Number(value.toPrecision(6)).toLocaleString('pt-BR',{maximumSignificantDigits:6});
       group.append(dt,dd);return group;
     }));
+    el('rating').textContent=analysis?.confluence ? 'Confluência experimental · '+analysis.confluence.state+(analysis.confluence.score===null?'':' · '+analysis.confluence.score+'/100') : '';
     el('stamp').textContent=analysis ? label+' · fechamento '+new Date((analysis.epoch+period)*1000).toLocaleString('pt-BR') : '';
     if (status === 'Parado') {window.speechSynthesis?.cancel();lastSpeech='';}
     else narrate(message || status);
@@ -46,7 +47,7 @@ window.nexus.read().then(({state,pairs,periods:values,selection})=>{
       try {
         const rows=await window.nexus.scanner();
         el('scanner').replaceChildren(...rows.map(r=>{
-          const li=document.createElement('li');li.textContent=[r.pair,periods[r.period],r.status,r.analysis?.trend,r.analysis?.pattern].filter(Boolean).join(' · ');return li;
+          const li=document.createElement('li');li.textContent=[r.pair,periods[r.period],r.status,r.analysis?.trend,r.analysis?.pattern,r.analysis?.confluence?.score!=null?r.analysis.confluence.score+'/100':null].filter(Boolean).join(' · ');return li;
         }));
       } catch {el('scanner').textContent='Scanner indisponível';}
     },3000);
