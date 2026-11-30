@@ -19,11 +19,18 @@
       "main.cjs",
       "preload.cjs",
       "ui/**/*",
-      "core/**/*"
+      "core/**/*",
+      "!core/**/*.test.cjs"
     ],
     "win": {
       "target": "nsis"
     },
-    "artifactName": "NexusAI-Setup-${version}-${arch}.${ext}"
+    "artifactName": "NexusAI-Setup-x64.${ext}",
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "runAfterFinish": false
+    }
   }
 }

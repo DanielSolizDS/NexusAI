@@ -1,16 +1,14 @@
 name: Desktop foundation
 on:
-  push:
-    branches: ['desktop/foundation']
-    paths: ['desktop/**', '.github/workflows/desktop-foundation.yml']
   pull_request:
     paths: ['desktop/**', '.github/workflows/desktop-foundation.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: windows-latest
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: desktop
@@ -20,10 +18,48 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: npm install --no-audit --no-fund
+      - name: Resolve dependency lock for review
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Export resolved public dependency graph
+        shell: bash
+        run: gzip -c package-lock.json | base64 -w 3000
+      - run: npm ci --no-fund
       - run: npm run dist -- --publish never
+      - name: Verify clean install, launch, relaunch and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-Item dist/NexusAI-Setup-x64.exe
+          $dest = Join-Path $env:RUNNER_TEMP 'NexusAI-install-test'
+          $proc = Start-Process $setup.FullName -ArgumentList "/S", "/D=$dest" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer returned $($proc.ExitCode)" }
+          $appPath = Join-Path $dest 'NexusAI.exe'
+          if (!(Test-Path $appPath)) { throw "Installed executable missing" }
+          foreach ($run in 1..2) {
+            $app = Start-Process $appPath -PassThru
+            $ready = $false
+            foreach ($i in 1..60) {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw "Application exited during launch" }
+              if ($app.MainWindowTitle -eq 'NexusAI Desktop' -and $app.Responding) { $ready = $true; break }
+            }
+            if (!$ready) { throw "Main window failed to open" }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw "Application failed to close" }
+          }
+          $uninstaller = Get-Item (Join-Path $dest 'Uninstall NexusAI.exe')
+          $remove = Start-Process $uninstaller.FullName -ArgumentList '/S' -PassThru -Wait
+          if ($remove.ExitCode -ne 0) { throw "Uninstaller returned $($remove.ExitCode)" }
+      - name: Package portable and compute hashes
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/win-unpacked/* -DestinationPath dist/NexusAI-Portable-x64.zip
+          Get-FileHash dist/NexusAI-Setup-x64.exe,dist/NexusAI-Portable-x64.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: nexusai-alpha-windows-unsigned
-          path: desktop/dist/*.exe
+          path: |
+            desktop/dist/NexusAI-Setup-x64.exe
+            desktop/dist/NexusAI-Portable-x64.zip
+            desktop/dist/SHA256SUMS.txt
           if-no-files-found: error
