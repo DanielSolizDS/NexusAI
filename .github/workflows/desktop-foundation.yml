@@ -1,0 +1,29 @@
+name: Desktop foundation
+on:
+  push:
+    branches: ['desktop/foundation']
+    paths: ['desktop/**', '.github/workflows/desktop-foundation.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop-foundation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexusai-alpha-windows-unsigned
+          path: desktop/dist/*.exe
+          if-no-files-found: error
