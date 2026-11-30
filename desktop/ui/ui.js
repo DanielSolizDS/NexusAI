@@ -14,9 +14,10 @@ function narrate(text) {
   utterance.onerror=event=>{if(!['interrupted','canceled'].includes(event.error)) el('voiceStatus').textContent='Falha na narração';};
   lastSpeech=text; synth.speak(utterance);
 }
-function paint({status,analysis,pair,period}) {
+function paint({status,analysis,pair,period,totals,risk,storageError}) {
   const label = pair ? pair.slice(0,3)+'/'+pair.slice(3)+' · '+periods[period] : '';
-  el('status').textContent=status;
+  el('status').textContent=[status,risk,storageError].filter(Boolean).join(' · ');
+  el('paper').textContent=totals?'Simulação local · '+totals.wins+' WIN · '+totals.losses+' LOSS'+(panel?' · '+totals.balance.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):''):'';
   if (!panel) el('selection').textContent=label || 'NexusAI';
   const message = analysis ? 'Tendência '+analysis.trend+' · '+analysis.pattern : '';
   el('analysis').textContent=analysis && panel ? message+' · Suporte '+analysis.support+' · Resistência '+analysis.resistance : message;
@@ -66,10 +67,10 @@ window.nexus.read().then(({state,pairs,periods:values,selection})=>{
     async function set(active) {
       el('start').disabled=el('stop').disabled=true;
       try {
-        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value)} : null);
+        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked} : null);
         running=active;
       } catch {el('status').textContent='Falha ao controlar a sessão';}
-      el('pair').disabled=el('period').disabled=el('start').disabled=running;
+      el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;
       el('stop').disabled=!running;
     }
     el('start').disabled=false;

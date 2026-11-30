@@ -5,6 +5,8 @@ const { pathToFileURL } = require('node:url');
 const { Feed, PAIRS, PERIODS } = require('./core/feed.cjs');
 const { Journal } = require('./core/journal.cjs');
 let panel, hud, journal;
+const paper = require('./core/paper.cjs');
+let simulate=false;
 let storageError = '';
 let state = {status:'Parado',analysis:null};
 const file = name => path.join(__dirname,'ui',name);
@@ -13,7 +15,15 @@ const feed = new Feed(update => {
   if (update.analysis && journal) {
     try { journal.record(update); } catch { storageError = 'Falha ao gravar histórico'; }
   }
-  state = {...update,storageError};
+  let totals=null, risk='';
+  if (journal) {
+    try {
+      if (!update.analysis) paper.cancel(journal.db,update.status);
+      else if (simulate) risk=paper.onBar(journal.db,update.pair,update.period,update.analysis);
+      totals=paper.summary(journal.db);
+    } catch { simulate=false; storageError='Falha no registro · simulação interrompida'; }
+  }
+  state = {...update,storageError,totals,risk};
   for (const w of [panel,hud]) if (alive(w)) w.webContents.send('session:update',state);
 });
 function create(name, options) {
@@ -51,13 +61,14 @@ ipcMain.handle('session:set',(event, selection)=>{
     hud.on('closed',()=>{hud=null;feed.stop();});
   }
   if (journal) { try { journal.saveSelection(selection.pair,selection.period); } catch { storageError='Falha ao salvar preferências'; } }
+  simulate=selection.simulate===true && Boolean(journal) && !storageError;
   feed.start(selection.pair,selection.period);
 });
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance',()=>{if(alive(panel)){panel.restore();panel.focus();}});
   app.whenReady().then(()=>{
-    try { journal = new Journal(path.join(app.getPath('userData'),'nexus.sqlite')); } catch { storageError='Banco local indisponível'; }
+    try { journal = new Journal(path.join(app.getPath('userData'),'nexus.sqlite')); paper.installPaper(journal.db); } catch { journal?.close(); journal=null; storageError='Banco local indisponível'; }
     session.defaultSession.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
     session.defaultSession.setPermissionCheckHandler(()=>false);
     panel = create('index.html',{width:1040,height:720,minWidth:640,minHeight:480});

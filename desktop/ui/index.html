@@ -1,8 +1,8 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'"><link rel="stylesheet" href="style.css"><title>NexusAI Desktop</title></head><body><main>
 <header><small>NEXUSAI DESKTOP · ALPHA</small><h1>Central de análise</h1><p>Forex · dados públicos da Deriv · somente leitura</p></header>
 <section><h2>Sessão de mercado</h2><div class="controls"><label>Ativo<select id="pair"></select></label><label>Período<select id="period"></select></label></div>
-<button id="start" disabled>Iniciar robô</button> <button id="stop" disabled>Parar</button>
-<p id="status" role="status">Carregando</p></section>
+<label><input type="checkbox" id="simulate"> Simular engolfos a favor da tendência · banca virtual inicial R$ 1.000, entrada R$ 5, retorno hipotético de 80%</label><br><button id="start" disabled>Iniciar robô</button> <button id="stop" disabled>Parar</button>
+<p id="paper"></p><p id="status" role="status">Carregando</p></section>
 <section><h2>Última vela fechada</h2><p id="analysis">Aguardando dados</p><small id="stamp"></small><dl id="metrics"></dl></section>
 <section><h2>Narração local</h2><label><input id="voice" type="checkbox"> Narrar atualizações em português</label>
 <label>Volume <input id="volume" type="range" min="0" max="1" step="0.1" value="0.7"></label>
