@@ -8,8 +8,11 @@ function Find-Control([string]$Name) {
   $condition = [System.Windows.Automation.PropertyCondition]::new(
     [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
   for ($i=0; $i -lt 25; $i++) {
-    $process = Get-Process -Id $ProcessId
-    $element = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+    $byPid = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $ProcessId)
+    $byTitle = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, 'NexusAI Desktop')
+    $window = [System.Windows.Automation.AndCondition]::new($byPid,$byTitle)
+    $element = $root.FindFirst([System.Windows.Automation.TreeScope]::Children,$window)
+    if (!$element) { Start-Sleep -Milliseconds 250; continue }
     $found = $element.FindFirst($scope,$condition)
     if ($found) { return $found }
     Start-Sleep -Milliseconds 250
