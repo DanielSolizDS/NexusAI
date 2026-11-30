@@ -1,0 +1,29 @@
+{
+  "name": "nexusai-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.nexusai.desktop",
+    "productName": "NexusAI",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "ui/**/*",
+      "core/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "artifactName": "NexusAI-Setup-${version}-${arch}.${ext}"
+  }
+}
