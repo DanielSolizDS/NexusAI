@@ -30,7 +30,7 @@ const feed = new Feed(update => {
   if (journal) {
     try {
       if (!update.analysis) paper.cancel(journal.db,update.status);
-      else if (simulate) risk=paper.onBar(journal.db,update.pair,update.period,update.analysis);
+      else if (simulate && update.analysis.freshClose) risk=paper.onBar(journal.db,update.pair,update.period,update.analysis);
       totals=paper.summary(journal.db);
     } catch { simulate=false; storageError='Falha no registro · simulação interrompida'; }
   }
@@ -96,7 +96,7 @@ app.on('window-all-closed',()=>app.quit());
 
 ipcMain.handle('history:read',event=>{
   if (!trusted(event,panel,'index.html')) throw Error('Origem inválida');
-  return {catalog:journal?paper.catalog(journal.db):[],rows:journal?.recent() || [], error:storageError, memoryMB:Math.round(process.memoryUsage().rss/1048576), version:app.getVersion()};
+  return {catalog:journal?paper.catalog(journal.db):[],rows:journal?.recent() || [], error:storageError, latency:state.latency, memoryMB:Math.round(process.memoryUsage().rss/1048576), version:app.getVersion()};
 });
 app.on('will-quit',()=>journal?.close());
 ipcMain.handle('scanner:read',event=>{

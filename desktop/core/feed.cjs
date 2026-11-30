@@ -35,7 +35,7 @@ class Feed {
     Object.assign(this,{publish,open,clock});
   }
   report(status,analysis=null) {
-    this.publish({status,analysis,pair:this.pair,period:this.period});
+    this.publish({status,analysis,latency:this.latency??null,pair:this.pair,period:this.period});
   }
   stop() {
     clearTimeout(this.retry);
@@ -56,7 +56,8 @@ class Feed {
     const symbol = 'frx' + this.pair;
     const period = this.period;
     const rows = [];
-    let lastMessage = this.clock(), lastQuote = 0, snapshot = false, lastClosed = 0;
+    let lastMessage = this.clock(), lastQuote = 0, snapshot = false, lastClosed = 0, clockRequest = null, offset = null, lastLiveBucket = null;
+    this.latency = null;
     this.report('Conectando');
     const retry = () => {
       if (socket !== this.socket) return;
@@ -67,17 +68,25 @@ class Feed {
     const halt = reason => { this.stop(); this.report(reason); };
     this.watch = setInterval(()=>{
       if (this.clock()-lastMessage > 45000) return retry();
-      if (lastQuote && this.clock()-lastQuote > 30000 && !this.stale) { this.stale = true; this.report('Dados atrasados'); }
+      if (lastQuote && this.clock()+(offset??0)-lastQuote > 30000 && !this.stale) { this.stale = true; this.report('Dados atrasados'); }
     },1000);
     socket.onerror = socket.onclose = retry;
-    socket.onopen = () => socket.send(JSON.stringify({active_symbols:'brief',req_id:1}));
+    socket.onopen = () => {
+      clockRequest=this.clock();
+      socket.send(JSON.stringify({time:1,req_id:3}));
+    };
     socket.onmessage = event => {
       if (socket !== this.socket) return;
       try {
         if (typeof event.data !== 'string' || event.data.length > 250000) throw Error();
         const msg = JSON.parse(event.data);
         if (msg.error) return halt('Consulta recusada pela fonte');
-        if (msg.msg_type === 'active_symbols' && msg.req_id === 1) {
+        if(msg.msg_type==='time' && msg.req_id===3 && clockRequest!==null) {
+          const arrival=this.clock(),rtt=arrival-clockRequest,server=number(msg.time);
+          if(!Number.isSafeInteger(server)||server<=0||rtt<0||rtt>5000) return retry();
+          offset=server*1000-(arrival+clockRequest)/2;this.latency=rtt;clockRequest=null;
+          socket.send(JSON.stringify({active_symbols:'brief',req_id:1}));
+        } else if (msg.msg_type === 'active_symbols' && msg.req_id === 1) {
           const asset = msg.active_symbols.find(x => x.underlying_symbol === symbol);
           if (!asset) return halt('Ativo indisponível');
           if (asset.exchange_is_open === 0 || asset.exchange_is_open === false) return halt('Mercado fechado');
@@ -93,9 +102,12 @@ class Feed {
           const raw = msg.ohlc;
           if (raw.symbol !== symbol || number(raw.granularity)!==period) throw Error();
           const bar = candle(raw,period);
-          const stamp = number(raw.epoch)*1000, age = this.clock()-stamp;
+          const stamp = number(raw.epoch)*1000, age = this.clock()+(offset??0)-stamp;
           if (stamp < bar.epoch*1000 || stamp >= (bar.epoch+period)*1000 || stamp < lastQuote) throw Error();
           if (age < -5000 || age > 30000) { this.stale = true; this.report('Dados atrasados'); return; }
+          if(offset===null)return;
+          const freshClose=lastLiveBucket!==null && bar.epoch===lastLiveBucket+period && stamp/1000-bar.epoch<=5 && !this.stale;
+          lastLiveBucket=bar.epoch;
           lastQuote = stamp;
           insert(rows,bar,period);
           this.attempt = 0;
@@ -103,6 +115,7 @@ class Feed {
           if (closed.length < 5) this.report('Aguardando cinco velas fechadas');
           else if (closed.at(-1).epoch !== lastClosed || this.stale) {
             const analysis=analyze(closed);
+            analysis.freshClose=freshClose;
             analysis.confluence=confluence(closed,period,analysis);
             this.report('Ao vivo',analysis);
             lastClosed = closed.at(-1).epoch;

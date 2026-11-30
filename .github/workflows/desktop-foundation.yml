@@ -71,6 +71,10 @@ jobs:
             desktop/dist/SHA256SUMS.txt
           if-no-files-found: error
   public-data:
+    strategy:
+      fail-fast: false
+      matrix:
+        period: [60, 300, 900, 3600]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -78,4 +82,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node desktop/scripts/public-feed.cjs
+      - run: node desktop/scripts/public-feed.cjs ${{ matrix.period }}

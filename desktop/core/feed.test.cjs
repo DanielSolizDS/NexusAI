@@ -11,6 +11,7 @@ function session(t) {
   const feed=new Feed(e=>events.push(e),()=>socket,()=>now);
   feed.start('EURUSD',60); t.after(()=>feed.stop());
   const send=msg=>socket.onmessage({data:JSON.stringify(msg)});
+  socket.onopen();send({msg_type:'time',req_id:3,time:now/1000});
   send({msg_type:'active_symbols',req_id:1,active_symbols:[{underlying_symbol:'frxEURUSD'}]});
   send({msg_type:'candles',req_id:2,candles:Array.from({length:6},(_,i)=>bar(base+i*60))});
   const live=(extra={})=>send({msg_type:'ohlc',ohlc:{...bar(base+305),open_time:base+300,symbol:'frxEURUSD',granularity:60,...extra}});

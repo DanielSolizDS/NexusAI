@@ -60,7 +60,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
     let records=[];
     el('refresh').onclick=async()=>{
       try {
-        const {rows,catalog,error,memoryMB,version}=await window.nexus.history();
+        const {rows,catalog,error,latency,memoryMB,version}=await window.nexus.history();
         records=rows;
         el('catalog').replaceChildren(...catalog.map(g=>{
           const li=document.createElement('li'), decided=g.wins+g.losses;
@@ -69,7 +69,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
           return li;
         }));
         if(!catalog.length)el('catalog').textContent='Aguardando simulações registradas.';
-        el('diagnosis').textContent='Versão '+version+' · Processo principal '+memoryMB+' MB · '+(error || rows.length+' registros exibidos');
+        el('diagnosis').textContent='Versão '+version+' · Processo principal '+memoryMB+' MB · Latência '+(latency==null?'indisponível':latency+' ms')+' · '+(error || rows.length+' registros exibidos');
         el('records').replaceChildren(...rows.map(r=>{
           const li=document.createElement('li');
           li.textContent=[new Date(r.epoch*1000).toLocaleString('pt-BR'),r.pair,periods[r.period],r.trend,r.pattern].join(' · ');
