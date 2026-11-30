@@ -87,6 +87,34 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
       try{if(!visionImage||anchors.length!==2)throw Error('Selecione dois pontos.');markedY=calibratedY({y:anchors[0],price:el('priceTop').valueAsNumber},{y:anchors[1],price:el('priceBottom').valueAsNumber},el('visionLevel').valueAsNumber,c.height);el('calibrationStatus').textContent='Nível manual marcado na imagem. Não é uma cotação ao vivo.';}
       catch(e){markedY=null;el('calibrationStatus').textContent=e.message;}redrawVision();
     };
+    let captureTimer=null,capturing=false;
+    const disarm=()=>{clearTimeout(captureTimer);el('captureOnce').disabled=true;window.nexus.visionDisarm().catch(()=>{});};
+    el('listWindows').onclick=async()=>{
+      disarm();el('listWindows').disabled=true;el('captureWindow').disabled=true;el('authorizeCapture').disabled=true;
+      try{const rows=await window.nexus.visionWindows();el('captureWindow').replaceChildren(new Option('Selecione uma janela',''),...rows.map(s=>new Option(s.name,s.id)));el('captureWindow').disabled=!rows.length;el('captureStatus').textContent=rows.length?'Selecione somente uma janela de gráfico.':'Nenhuma janela disponível.';}catch{el('captureStatus').textContent='Listagem indisponível.';}finally{el('listWindows').disabled=false;}
+    };
+    el('captureWindow').onchange=()=>{disarm();el('authorizeCapture').disabled=!el('captureWindow').value;};
+    el('authorizeCapture').onclick=async()=>{
+      disarm();el('authorizeCapture').disabled=true;el('captureWindow').disabled=true;el('listWindows').disabled=true;
+      try{const ok=await window.nexus.visionArm(el('captureWindow').value);if(ok){el('captureOnce').disabled=false;el('captureStatus').textContent='Autorizado. Pressione Capturar imagem em até 30 segundos.';captureTimer=setTimeout(()=>{disarm();el('captureStatus').textContent='Autorização expirada.';},30000);}else el('captureStatus').textContent='Captura cancelada.';}catch{el('captureStatus').textContent='Não foi possível autorizar.';}finally{el('captureWindow').disabled=false;el('authorizeCapture').disabled=!el('captureWindow').value;el('listWindows').disabled=false;}
+    };
+    el('captureOnce').onclick=async()=>{
+      if(capturing)return;capturing=true;clearTimeout(captureTimer);el('captureOnce').disabled=true;el('authorizeCapture').disabled=true;el('captureWindow').disabled=true;el('listWindows').disabled=true;
+      resetVision();const token=visionGeneration;let stream=null,video=null,timer=null;
+      try{
+        // User gesture is still active; main process grants the exact armed window once.
+        stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+        if(token!==visionGeneration)throw Error('Cancelada');
+        video=document.createElement('video');video.muted=true;video.srcObject=stream;
+        await Promise.race([video.play(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tempo de captura excedido')),5000);})]);clearTimeout(timer);
+        if(!video.videoWidth||!video.videoHeight||token!==visionGeneration)throw Error('Quadro indisponível');
+        const scale=Math.min(1,1000/video.videoWidth,1000/video.videoHeight);
+        c.width=Math.max(1,Math.round(video.videoWidth*scale));c.height=Math.max(1,Math.round(video.videoHeight*scale));ctx.drawImage(video,0,0,c.width,c.height);
+        // Stop immediately after one frame; image stays local and is never a price source.
+        stream.getTracks().forEach(t=>t.stop());visionImage=ctx.getImageData(0,0,c.width,c.height);visionBoxes=visualCandidates(visionImage.data,c.width,c.height);c.hidden=false;el('calibrationPanel').hidden=false;redrawVision();el('visionStatus').textContent=visionBoxes.length+' formas candidatas · imagem estática, não candles confirmados.';el('captureStatus').textContent='Imagem única capturada; compartilhamento encerrado.';
+      }catch{if(token===visionGeneration){resetVision();el('captureStatus').textContent='Captura indisponível ou cancelada. Nenhum dado foi usado para simulação.';}}
+      finally{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());if(video)video.srcObject=null;capturing=false;disarm();el('captureWindow').disabled=false;el('authorizeCapture').disabled=!el('captureWindow').value;el('listWindows').disabled=false;}
+    };
     el('visionFile').onchange=async()=>{
       const f=el('visionFile').files[0];el('visionFile').value='';if(!f)return;resetVision();const token=visionGeneration;
       if(f.size>8000000||!['image/png','image/jpeg','image/webp'].includes(f.type)){el('visionStatus').textContent='Imagem não suportada (limite 8 MB).';return;}

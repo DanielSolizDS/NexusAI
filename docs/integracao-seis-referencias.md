@@ -20,3 +20,6 @@ Inspeção de componentes de cor em imagem recortada, com calibração linear ma
 
 ## Risco configurável
 Limites conservadores por sessão (dia UTC): perdas, meta, quantidade, sequência, intervalo e drawdown diário projetado antes de entrada. Validação no renderer e processo principal. Banca, stake e payout permanecem fixos para preservar a contabilidade histórica. Limites não persistem entre reinicializações; backtest mantém a configuração padrão anterior e não representa os parâmetros personalizados. Sem ordens externas.
+
+## Captura única experimental de janela
+Lista somente janelas, sem miniaturas. Escolha explícita, confirmação nativa, autorização descartável por 30 s, vinculada ao renderer confiável e ao ID/nome da janela. Sem áudio, captura contínua, disco ou rede. Captura a janela inteira, portanto use janela exclusiva do gráfico sem dados pessoais. Quadro analisado visualmente e calibrado manualmente; nunca convertido em cotação oficial ou resultado. Electron 45 exige permissão display-capture: https://www.electronjs.org/docs/latest/api/session . Teste unitário do controle de autorização; ainda exige teste interativo Windows com uma janela real.
