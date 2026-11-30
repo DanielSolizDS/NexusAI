@@ -1,7 +1,28 @@
-# NexusAI Desktop — prévia de desenvolvimento
+# NexusAI Desktop — prévia Windows x64
 
-Execute npm install e npm start em desktop/ com Node 22. npm test executa os testes de núcleo e sessão. No Windows x64, npm run dist gera a prévia NSIS. A distribuição pública depende de homologação.
+## Desenvolvimento
 
-Selecione um par e um intervalo. Iniciar abre o HUD e solicita o catálogo público de ativos da Deriv. Os níveis e o engolfo são calculados sobre no mínimo cinco velas fechadas consecutivas. A vela em formação só confirma a atualidade do fluxo. A indicação temporal usa o relógio local, que precisa estar correto. O painel permite habilitar narração via voz local pt-BR instalada. Parar fecha a conexão e o HUD. Uma reinicialização começa parada.
+Com Node 22 e npm, execute em desktop/:
 
-Esta versão é de análise em leitura. O HUD permite clicar através de toda a janela. Marcação no gráfico externo, conta demonstrativa autenticada e resultados financeiros ainda dependem de implementação e validação. Veja docs/auditoria-desktop.md na raiz do repositório.
+```sh
+npm ci
+npm test
+npm start
+```
+
+No Windows, npm run dist -- --publish never produz o instalador. O workflow gera também ZIP portátil e SHA-256. O usuário do aplicativo instalado não precisa de Node ou Python.
+
+## Usar a prévia
+
+1. Baixe o artefato do job Windows aprovado para o commit desejado no PR 2. Extraia o arquivo do Actions. Em PowerShell, compare Get-FileHash .\NexusAI-Setup-x64.exe -Algorithm SHA256 com SHA256SUMS.txt.
+2. Execute o instalador em ambiente de teste. A prévia é sem assinatura digital. O ZIP portátil precisa ser extraído por inteiro.
+3. Escolha o par e M1, M5, M15 ou H1. Iniciar consulta o catálogo da Deriv, sincroniza o relógio e assina os dados públicos. O HUD acompanha a sessão e permite clicar através dele. Ajuste o monitor e a posição no painel.
+4. Marque scanner para consultar outros pares, ou narração para usar uma voz pt-BR local. Parar encerra a sessão e as consultas do scanner.
+5. A simulação é opcional. Requer nova transição de vela observada ao vivo. A entrada e a saída são aproximadas por fechamentos públicos consecutivos, com payout hipotético e banca virtual. Falta de continuidade cancela a hipótese. O limite diário considera o dia UTC. O catálogo calcula estatísticas por par e período.
+6. Consulte o histórico local e exporte as 50 leituras exibidas em CSV. As preferências de ativo e período e os registros permanecem no diretório de dados do aplicativo.
+
+## Interpretação
+
+Os níveis são o mínimo e o máximo das últimas 20 velas fechadas disponíveis, com mínimo de cinco velas. A tendência compara o fechamento inicial com o final dessa janela. Os indicadores usam apenas a sequência contínua após a última lacuna. O estocástico é o %K bruto, as bandas usam desvio populacional e o ATR e RSI usam suavização de Wilder. A pontuação usa seis grupos experimentais; a série superior precisa de períodos completos. Os limites de 35 e 70 e os pesos ainda precisam de validação fora da amostra.
+
+Reconhecimento automático de janela externa, sobreposição sincronizada de linhas, autenticação em conta de corretora e modelo treinado ainda estão em desenvolvimento. O instalador de teste não é uma release estável.
