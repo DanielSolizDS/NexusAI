@@ -1,1 +1,10 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'"><title>NexusAI Desktop</title><link rel="stylesheet" href="style.css"><main><small>NEXUS / DESKTOP • ALPHA 0.1</small><h1>Central de inteligência</h1><p>Fundação experimental. Sem conexão com corretoras ou operações financeiras.</p><section><h2>Assistente flutuante</h2><p>Ative a janela independente para testar a sobreposição no Windows.</p><button id="start">Iniciar robô</button> <button id="stop">Parar</button><p id="status" role="status">Parado</p></section><section><h2>Conectividade</h2><p>Deriv, IQ Option, Avalon e demais: conectores ainda não validados.</p><p>Marcações externas e voz ainda não implementadas.</p></section></main><script src="ui.js"></script></html>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'"><link rel="stylesheet" href="style.css"><title>NexusAI Desktop</title></head><body><main>
+<header><small>NEXUSAI DESKTOP · ALPHA</small><h1>Central de análise</h1><p>Forex · dados públicos da Deriv · somente leitura</p></header>
+<section><h2>Sessão de mercado</h2><div class="controls"><label>Ativo<select id="pair"></select></label><label>Período<select id="period"></select></label></div>
+<button id="start" disabled>Iniciar robô</button> <button id="stop" disabled>Parar</button>
+<p id="status" role="status">Carregando</p></section>
+<section><h2>Última vela fechada</h2><p id="analysis">Aguardando dados</p><small id="stamp"></small></section>
+<section><h2>Narração local</h2><label><input id="voice" type="checkbox"> Narrar atualizações em português</label>
+<label>Volume <input id="volume" type="range" min="0" max="1" step="0.1" value="0.7"></label>
+<label>Velocidade <input id="speed" type="range" min="0.7" max="1.5" step="0.1" value="1"></label><small id="voiceStatus"></small></section>
+</main><script src="ui.js"></script></body></html>

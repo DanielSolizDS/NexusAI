@@ -1,1 +1,6 @@
-const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('nexus',{setHud:enabled=>ipcRenderer.invoke('hud:set',enabled)});
+const {contextBridge,ipcRenderer} = require('electron');
+contextBridge.exposeInMainWorld('nexus',{
+  read:()=>ipcRenderer.invoke('session:read'),
+  set:selection=>ipcRenderer.invoke('session:set',selection),
+  subscribe:listener=>ipcRenderer.on('session:update',(_event,value)=>listener(value))
+});
