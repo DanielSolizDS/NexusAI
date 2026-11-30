@@ -11,7 +11,10 @@ let storageError = '';
 let state = {status:'Parado',analysis:null};
 const file = name => path.join(__dirname,'ui',name);
 const alive = window => window && !window.isDestroyed();
+const {Scanner}=require('./core/scanner.cjs');
+const scanner=new Scanner();
 const feed = new Feed(update => {
+  scanner.record(update);
   if (update.analysis && journal) {
     try { journal.record(update); } catch { storageError = 'Falha ao gravar histórico'; }
   }
@@ -38,6 +41,7 @@ function create(name, options) {
   return w;
 }
 function stop() {
+  scanner.stop();
   feed.stop();
   if (alive(hud)) hud.close();
 }
@@ -58,10 +62,11 @@ ipcMain.handle('session:set',(event, selection)=>{
     hud = create('hud.html',{x:area.x+area.width-280,y:area.y+24,width:264,height:188,
       frame:false,transparent:true,alwaysOnTop:true,focusable:false,skipTaskbar:true,resizable:false});
     hud.setIgnoreMouseEvents(true);
-    hud.on('closed',()=>{hud=null;feed.stop();});
+    hud.on('closed',()=>{hud=null;scanner.stop();feed.stop();});
   }
   if (journal) { try { journal.saveSelection(selection.pair,selection.period); } catch { storageError='Falha ao salvar preferências'; } }
   simulate=selection.simulate===true && Boolean(journal) && !storageError;
+  if(selection.scan===true) scanner.start(selection.pair,selection.period); else scanner.stop();
   feed.start(selection.pair,selection.period);
 });
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -83,3 +88,7 @@ ipcMain.handle('history:read',event=>{
   return {rows:journal?.recent() || [], error:storageError, memoryMB:Math.round(process.memoryUsage().rss/1048576), version:app.getVersion()};
 });
 app.on('will-quit',()=>journal?.close());
+ipcMain.handle('scanner:read',event=>{
+  if (!trusted(event,panel,'index.html')) throw Error('Origem inválida');
+  return scanner.snapshot();
+});

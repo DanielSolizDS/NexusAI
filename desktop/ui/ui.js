@@ -41,6 +41,15 @@ window.nexus.read().then(({state,pairs,periods:values,selection})=>{
     if(selection && pairs.includes(selection.pair) && values.includes(selection.period)) {
       el('pair').value=selection.pair; el('period').value=selection.period;
     }
+    setInterval(async()=>{
+      if(el('scannerPanel').hidden)return;
+      try {
+        const rows=await window.nexus.scanner();
+        el('scanner').replaceChildren(...rows.map(r=>{
+          const li=document.createElement('li');li.textContent=[r.pair,periods[r.period],r.status,r.analysis?.trend,r.analysis?.pattern].filter(Boolean).join(' · ');return li;
+        }));
+      } catch {el('scanner').textContent='Scanner indisponível';}
+    },3000);
     let records=[];
     el('refresh').onclick=async()=>{
       try {
@@ -67,10 +76,11 @@ window.nexus.read().then(({state,pairs,periods:values,selection})=>{
     async function set(active) {
       el('start').disabled=el('stop').disabled=true;
       try {
-        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked} : null);
+        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked,scan:el('scan').checked} : null);
         running=active;
       } catch {el('status').textContent='Falha ao controlar a sessão';}
-      el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;
+      el('scannerPanel').hidden=!(running && el('scan').checked);
+      el('scan').disabled=el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;
       el('stop').disabled=!running;
     }
     el('start').disabled=false;
