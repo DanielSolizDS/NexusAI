@@ -1,0 +1,2 @@
+# NexusAI Desktop — alpha 0.1
+Fundação isolada do terminal web existente. Requer Node.js e npm para desenvolvimento: npm install, npm test, npm start. No Windows x64: npm run dist. O instalador não está publicado nem assinado. A janela HUD é experimental e não recebe dados. O núcleo de análise calcula extremos e engolfo, não probabilidade de vitória. Sem credenciais, ordens ou integração real. Próximos critérios: lockfile auditado, teste Windows, dados públicos autorizados, sincronização externa, voz, testes de falha e somente então distribuição.
