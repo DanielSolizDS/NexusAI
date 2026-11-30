@@ -1,0 +1,5 @@
+const {app,BrowserWindow,ipcMain}=require('electron');const path=require('node:path');let main,hud;
+function windowFor(file,opts={}){const w=new BrowserWindow({...opts,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}});w.webContents.setWindowOpenHandler(()=>({action:'deny'}));w.webContents.on('will-navigate',e=>e.preventDefault());w.loadFile(path.join(__dirname,'ui',file));return w;}
+app.whenReady().then(()=>{main=windowFor('index.html',{width:1000,height:720});main.on('closed',()=>{if(hud&&!hud.isDestroyed())hud.close();app.quit()});});
+ipcMain.handle('hud:set',(event,enabled)=>{if(!main||event.sender!==main.webContents||typeof enabled!=='boolean')throw Error('Acesso inválido');if(enabled){if(!hud||hud.isDestroyed())hud=windowFor('hud.html',{width:280,height:220,frame:false,transparent:true,alwaysOnTop:true,resizable:false,skipTaskbar:true});}else if(hud&&!hud.isDestroyed())hud.close();return Boolean(hud&&!hud.isDestroyed());});
+app.on('window-all-closed',()=>app.quit());
