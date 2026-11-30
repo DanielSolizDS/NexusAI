@@ -1,6 +1,6 @@
 import unittest
 from decimal import Decimal
-from nexus.engine import Replay, synthetic_candles, ema, backtest
+from engine import Replay, synthetic_candles, ema, backtest
 
 class EngineTests(unittest.TestCase):
     def test_deterministic_candles(self):
