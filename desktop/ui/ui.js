@@ -19,7 +19,7 @@ function paint({status,analysis,pair,period,totals,risk,storageError}) {
   el('status').textContent=[status,risk,storageError].filter(Boolean).join(' · ');
   el('paper').textContent=totals?'Simulação local · '+totals.wins+' WIN · '+totals.losses+' LOSS'+(panel?' · '+totals.balance.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):''):'';
   if (!panel) el('selection').textContent=label || 'NexusAI';
-  const message = analysis ? 'Tendência '+analysis.trend+' · '+analysis.pattern : '';
+  const message = analysis ? 'Tendência '+analysis.trend+' · '+(analysis.patterns?.join(', ') || analysis.pattern) : '';
   el('analysis').textContent=analysis && panel ? message+' · Suporte '+analysis.support+' · Resistência '+analysis.resistance : message;
   if (panel) {
     const names={sma20:'SMA 20',ema9:'EMA 9',rsi14:'RSI 14',atr14:'ATR 14',macd:'MACD',signal:'Sinal MACD',momentum10:'Momentum 10',stochastic14:'Estocástico %K',upper:'Bollinger superior',lower:'Bollinger inferior'};
