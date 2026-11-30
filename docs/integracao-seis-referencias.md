@@ -11,3 +11,6 @@ Gráfico interno usa apenas velas fechadas do feed atual; oculta marcações qua
 
 ## Complemento
 Portado o filtro de contexto SMA50 do TraderAssistant, com MIT, restrito ao período selecionado e sem alterar a pontuação ou simulação. Adicionado CCI20 por fórmula padrão independente (referência TA-Lib CCI), sem afirmar paridade integral nem instalar TA-Lib. Testes de unidades adicionados.
+
+## Interface e indicadores
+Menu de navegação real para seções existentes; HUD vetorial próprio; seleção de voz local pt-BR; exposição das parcelas de confluência; ADX/DI de Wilder com testes de aquecimento e casos analíticos. Não é paridade certificada TA-Lib. Falhas de persistência suspendem novas simulações. O HUD mantém passagem de cliques integral; controles continuam no painel. Sem novas dependências ou APIs autenticadas.

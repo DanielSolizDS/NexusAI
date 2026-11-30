@@ -6,7 +6,8 @@ let lastSpeech = '', running = false, marketState=null, alertRule=null;
 function narrate(text) {
   if (!panel || !el('voice').checked || lastSpeech === text) return;
   const synth = window.speechSynthesis;
-  const voice = synth?.getVoices().find(v=>v.localService && /^pt[-_]BR$/i.test(v.lang));
+  const voices=synth?.getVoices().filter(v=>v.localService && /^pt[-_]BR$/i.test(v.lang))||[];
+  const voice=voices.find(v=>v.voiceURI===el('voiceSelect').value)||voices[0];
   if (!voice) {el('voiceStatus').textContent='Voz local pt-BR indisponível';return;}
   synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
@@ -20,6 +21,11 @@ function paint(update) {
   const {status,analysis,pair,period,totals,risk,storageError}=update;
   if(panel){
     marketState=update; renderMarket(update);
+    el('heroStatus').textContent=status;
+    el('diagLive').textContent='Conexão: '+status+' · latência '+(update.latency==null?'indisponível':update.latency+' ms')+' · '+(storageError||'sem falha de armazenamento reportada');
+    const factors={estrutura:['Estrutura',25],nivel:['Suporte / resistência',20],padrao:['Padrões',20],indicador:['Indicadores',15],periodo:['Período superior',10],volatilidade:['Volatilidade',10]};
+    el('factorScores').replaceChildren(...Object.entries(analysis?.confluence?.points||{}).map(([k,v])=>{const d=document.createElement('div'),title=document.createElement('small'),value=document.createElement('strong');title.textContent=factors[k][0];value.textContent=v+' / '+factors[k][1];d.append(title,value);return d;}));
+    el('patternList').textContent=analysis?[...(analysis.patterns||[]),...(analysis.geometry?.formations||[])].join(' · ')||'Nenhum padrão detectado':'Aguardando dados';
     if(alertRule&&status==='Ao vivo'&&analysis?.freshClose&&pair===alertRule.pair&&period===alertRule.period&&analysis.epoch>alertRule.epoch){
       if(alertRule.side==='above'?analysis.close>=alertRule.price:analysis.close<=alertRule.price){
         el('alertStatus').textContent='Alerta atingido: '+pair+' · '+analysis.close;alertRule=null;
@@ -34,7 +40,7 @@ function paint(update) {
   const message = analysis ? 'Tendência '+analysis.trend+' · '+(analysis.patterns?.join(', ') || analysis.pattern) : '';
   el('analysis').textContent=analysis && panel ? message+' · Suporte '+analysis.support+' · Resistência '+analysis.resistance+(analysis.context?' · '+analysis.context.state:'') : message;
   if (panel) {
-    const names={cci20:'CCI 20',wma20:'WMA 20',sma20:'SMA 20',ema9:'EMA 9',rsi14:'RSI 14',atr14:'ATR 14',macd:'MACD',signal:'Sinal MACD',momentum10:'Momentum 10',stochastic14:'Estocástico %K',upper:'Bollinger superior',lower:'Bollinger inferior'};
+    const names={adx14:'ADX 14',plusDI14:'+DI 14',minusDI14:'−DI 14',cci20:'CCI 20',wma20:'WMA 20',sma20:'SMA 20',ema9:'EMA 9',rsi14:'RSI 14',atr14:'ATR 14',macd:'MACD',signal:'Sinal MACD',momentum10:'Momentum 10',stochastic14:'Estocástico %K',upper:'Bollinger superior',lower:'Bollinger inferior'};
     el('metrics').replaceChildren(...Object.entries(analysis?.indicators || {}).map(([key,value])=>{
       const group=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
       dt.textContent=names[key];dd.textContent=value===null?'Aguardando velas':Number(value.toPrecision(6)).toLocaleString('pt-BR',{maximumSignificantDigits:6});
@@ -43,7 +49,7 @@ function paint(update) {
     el('rating').textContent=analysis?.confluence ? 'Confluência experimental · '+analysis.confluence.state+(analysis.confluence.score===null?'':' · '+analysis.confluence.score+'/100') : '';
     el('stamp').textContent=analysis ? label+' · fechamento '+new Date((analysis.epoch+period)*1000).toLocaleString('pt-BR') : '';
     if (status === 'Parado') {window.speechSynthesis?.cancel();lastSpeech='';}
-    else narrate(message || status);
+    else narrate(analysis ? message+'. Suporte '+analysis.support+'. Resistência '+analysis.resistance+'. '+(analysis.confluence?.state||'') : status);
   }
 }
 window.nexus.subscribe(paint);
@@ -96,6 +102,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
         }));
         if(!catalog.length)el('catalog').textContent='Aguardando simulações registradas.';
         el('diagnosis').textContent='Versão '+version+' · Processo principal '+memoryMB+' MB · Latência '+(latency==null?'indisponível':latency+' ms')+' · '+(error || rows.length+' registros exibidos');
+        el('diagLive').textContent=el('diagnosis').textContent;
         el('records').replaceChildren(...rows.map(r=>{
           const li=document.createElement('li');
           li.textContent=[new Date(r.epoch*1000).toLocaleString('pt-BR'),r.pair,periods[r.period],r.trend,r.pattern].join(' · ');
@@ -111,7 +118,16 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
       const link=document.createElement('a');link.download='nexus-analises.csv';link.href=url;link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
-    window.speechSynthesis?.getVoices();
+    const loadVoices=()=>{const select=el('voiceSelect'),current=select.value;select.replaceChildren(new Option('Automática (pt-BR)',''),...(window.speechSynthesis?.getVoices()||[]).filter(v=>v.localService&&/^pt[-_]BR$/i.test(v.lang)).map(v=>new Option(v.name,v.voiceURI)));if([...select.options].some(o=>o.value===current))select.value=current;};
+    loadVoices();window.speechSynthesis?.addEventListener('voiceschanged',loadVoices);
+    el('voiceSelect').onchange=()=>{window.speechSynthesis?.cancel();lastSpeech='';};
+    for(const button of document.querySelectorAll('[data-jump]'))button.onclick=()=>{
+      const target=el(button.dataset.jump);
+      if(target.hidden){el('navStatus').textContent='Ative o scanner na sessão de mercado.';el('trading').scrollIntoView();return;}
+      for(const b of document.querySelectorAll('[data-jump]'))b.removeAttribute('aria-current');
+      button.setAttribute('aria-current','page');target.scrollIntoView({block:'start'});
+    };
+    el('diagRefresh').onclick=()=>el('refresh').click();
     el('voice').onchange=()=>{if(!el('voice').checked)window.speechSynthesis?.cancel();lastSpeech='';};
     async function set(active) {
       el('start').disabled=el('stop').disabled=true;

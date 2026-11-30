@@ -24,12 +24,12 @@ const scanner=new Scanner();
 const feed = new Feed(update => {
   scanner.record(update);
   if (update.analysis && journal) {
-    try { journal.record(update); } catch { storageError = 'Falha ao gravar histórico'; }
+    try { journal.record(update); } catch { storageError = 'Falha ao gravar histórico'; simulate=false; }
   }
   let totals=null, risk='';
   if (journal) {
     try {
-      if (!update.analysis) paper.cancel(journal.db,update.status);
+      if (!update.analysis || storageError) paper.cancel(journal.db,storageError || update.status);
       else if (simulate && update.analysis.freshClose) risk=paper.onBar(journal.db,update.pair,update.period,update.analysis);
       totals=paper.summary(journal.db);
     } catch { simulate=false; storageError='Falha no registro · simulação interrompida'; }
@@ -85,7 +85,7 @@ else {
     try { journal = new Journal(path.join(app.getPath('userData'),'nexus.sqlite')); paper.installPaper(journal.db); } catch { journal?.close(); journal=null; storageError='Banco local indisponível'; }
     session.defaultSession.setPermissionRequestHandler((_w,_p,cb)=>cb(false));
     session.defaultSession.setPermissionCheckHandler(()=>false);
-    panel = create('index.html',{width:1040,height:720,minWidth:640,minHeight:480});
+    panel = create('index.html',{width:1280,height:820,minWidth:640,minHeight:480});
     screen.on('display-metrics-changed',positionHud);
     screen.on('display-removed',positionHud);
     panel.webContents.on('render-process-gone',stop);
