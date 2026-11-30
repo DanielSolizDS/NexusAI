@@ -34,3 +34,10 @@ test('atraso suspende análise',t=>{const s=session(t);s.live();s.advance();s.li
 test('símbolo incorreto interrompe fluxo',t=>{const s=session(t);s.live({symbol:'other'});assert.match(s.events.at(-1).status,/inválidos/);});
 test('parada invalida mensagens pendentes',t=>{const s=session(t);const callback=s.socket.onmessage;s.feed.stop();callback({data:'{}'});assert.equal(s.events.at(-1).status,'Parado');});
 test('desconexão limpa a última análise',t=>{const s=session(t);s.live();s.socket.onclose();assert.equal(s.events.at(-1).analysis,null);assert.match(s.events.at(-1).status,/Desconectado/);});
+
+test('exclui vela histórica parcial e conserva apenas a sequência posterior',()=>{
+  const {historySegment}=require('./feed.cjs');
+  const result=historySegment([bar(base+300),bar(base+7),bar(base),bar(base+600)],300);
+  assert.deepEqual(result.map(b=>b.epoch),[base+300,base+600]);
+  assert.throws(()=>historySegment([{...bar(base+7),low:-1}],300));
+});

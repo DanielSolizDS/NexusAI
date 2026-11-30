@@ -30,6 +30,22 @@ function insert(rows, bar, period) {
   if (rows.length > 160) rows.shift();
 }
 
+function historySegment(raw,period) {
+  const ordered=[...raw].sort((a,b)=>number(a.epoch)-number(b.epoch));
+  const rows=[];
+  for(const item of ordered) {
+    const epoch=number(item.epoch);
+    if(!Number.isSafeInteger(epoch)||epoch<=0)throw Error('Timestamp inválido');
+    if(epoch%period!==0){
+      // A provider segment can start mid-bucket. Validate OHLC but exclude this partial bar.
+      candle(item,1);
+      rows.length=0;
+      continue;
+    }
+    insert(rows,candle(item,period),period);
+  }
+  return rows;
+}
 class Feed {
   constructor(publish, open = url => new WebSocket(url), clock = Date.now) {
     Object.assign(this,{publish,open,clock});
@@ -93,7 +109,7 @@ class Feed {
           socket.send(JSON.stringify({ticks_history:symbol,style:'candles',end:'latest',count:120,granularity:period,subscribe:1,req_id:2}));
         } else if (msg.msg_type === 'candles' && msg.req_id === 2) {
           if (!Array.isArray(msg.candles) || msg.candles.length > 160) throw Error();
-          const history = msg.candles.map(x=>candle(x,period)).sort((a,b)=>a.epoch-b.epoch);
+          const history = historySegment(msg.candles,period);
           rows.length = 0;
           for (const bar of history) insert(rows,bar,period);
           snapshot = true;
@@ -127,4 +143,4 @@ class Feed {
     };
   }
 }
-module.exports = {Feed, PAIRS, PERIODS, ENDPOINT, candle, insert};
+module.exports = {Feed, PAIRS, PERIODS, ENDPOINT, candle, insert, historySegment};
