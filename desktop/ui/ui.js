@@ -59,7 +59,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
     for(const k of ['showLevels','showFib'])el(k).onchange=()=>{if(marketState)renderMarket(marketState);};
     el('armAlert').onclick=()=>{const p=el('alertPrice').valueAsNumber,a=marketState?.analysis;if(!running||marketState.status!=='Ao vivo'||!a||!Number.isFinite(p)||p<=0){el('alertStatus').textContent='Inicie uma sessão com dados atuais e informe preço positivo.';return;}alertRule={price:p,side:el('alertSide').value,pair:marketState.pair,period:marketState.period,epoch:a.epoch};el('alertStatus').textContent='Alerta ativo para '+alertRule.pair;};
     el('clearAlert').onclick=()=>{alertRule=null;el('alertStatus').textContent='Alerta cancelado.';};
-    let visionImage=null,visionBoxes=[],anchors=[],picking=false,markedY=null,visionGeneration=0;
+    let visionImage=null,visionBoxes=[],anchors=[],picking=false,markedY=null,visionGeneration=0,roi=null,regionStart=null,regionPicking=false,visualEnabled=false,visualReading=null;
     const c=el('visionCanvas'),ctx=c.getContext('2d');
     function redrawVision(){
       if(!visionImage)return;
@@ -68,15 +68,20 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
       for(const b of visionBoxes){ctx.strokeStyle=b.color==='green'?'#8bffe2':'#ffb4b8';ctx.strokeRect(b.x,b.y,b.w,b.h);}
       ctx.strokeStyle='#70d5ff';ctx.setLineDash([5,4]);for(const p of anchors){ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(c.width,p);ctx.stroke();}
       ctx.setLineDash([]);
+      if(roi){ctx.strokeStyle='#85b6ff';ctx.strokeRect(roi.x,roi.y,roi.w,roi.h);}
+      if(visualEnabled&&visualReading?.ok){ctx.font='12px sans-serif';for(const l of visualReading.lines){ctx.strokeStyle=l.kind.includes('Suporte')?'#65e8b5':l.kind.includes('Resistência')?'#f6a2a9':'#a9b4ff';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(l.a.x,l.a.y);ctx.lineTo(l.b.x,l.b.y);ctx.stroke();ctx.fillText(l.kind,l.a.x+4,Math.max(12,l.a.y-5));}}
       if(markedY!==null){ctx.strokeStyle='#f3ca70';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,markedY);ctx.lineTo(c.width,markedY);ctx.stroke();}
     }
     function resetVision(){
-      visionGeneration++;visionImage=null;visionBoxes=[];anchors=[];picking=false;markedY=null;c.width=1;c.height=1;c.hidden=true;el('calibrationPanel').hidden=true;el('anchors').textContent='Sem calibração.';el('calibrationStatus').textContent='';for(const id of ['priceTop','priceBottom','visionLevel'])el(id).value='';
+      visionGeneration++;visionImage=null;visionBoxes=[];anchors=[];picking=false;markedY=null;roi=null;regionStart=null;regionPicking=false;visualEnabled=false;visualReading=null;el('visualTools').hidden=true;c.width=1;c.height=1;c.hidden=true;el('calibrationPanel').hidden=true;el('anchors').textContent='Sem calibração.';el('calibrationStatus').textContent='';for(const id of ['priceTop','priceBottom','visionLevel'])el(id).value='';
     }
-    el('clearVision').onclick=()=>{resetVision();el('visionStatus').textContent='Imagem removida da memória.';};
-    el('pickAnchors').onclick=()=>{if(!visionImage)return;anchors=[];markedY=null;picking=true;el('anchors').textContent='Clique primeiro no ponto superior.';el('calibrationStatus').textContent='';redrawVision();};
+    el('clearVision').onclick=()=>{endCapture('Captura encerrada.');resetVision();el('visionStatus').textContent='Imagem removida da memória.';};
+    el('pickAnchors').onclick=()=>{if(!visionImage||activeStream)return;regionPicking=false;anchors=[];markedY=null;picking=true;el('anchors').textContent='Clique primeiro no ponto superior.';el('calibrationStatus').textContent='';redrawVision();};
     c.onclick=e=>{
-      if(!picking||!visionImage)return;
+      if(!visionImage)return;
+      const bounds=c.getBoundingClientRect();const x=Math.max(0,Math.min(c.width-1,Math.round((e.clientX-bounds.left)*c.width/bounds.width)));
+      if(regionPicking){const y=Math.max(0,Math.min(c.height-1,Math.round((e.clientY-bounds.top)*c.height/bounds.height)));if(!regionStart){regionStart={x,y};el('visualResult').textContent='Clique no canto oposto da região.';return;}roi={x:Math.min(x,regionStart.x),y:Math.min(y,regionStart.y),w:Math.abs(x-regionStart.x)+1,h:Math.abs(y-regionStart.y)+1};regionPicking=false;regionStart=null;visualReading=null;visualEnabled=false;el('visualResult').textContent='Região selecionada. Pressione Analisar e marcar região.';redrawVision();return;}
+      if(!picking)return;
       const r=c.getBoundingClientRect(),y=Math.max(0,Math.min(c.height-1,Math.round((e.clientY-r.top)*c.height/r.height)));
       if(anchors.length===1&&y<=anchors[0]){el('anchors').textContent='O segundo ponto precisa estar abaixo do primeiro.';return;}
       anchors.push(y);if(anchors.length===2)picking=false;
@@ -87,36 +92,65 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
       try{if(!visionImage||anchors.length!==2)throw Error('Selecione dois pontos.');markedY=calibratedY({y:anchors[0],price:el('priceTop').valueAsNumber},{y:anchors[1],price:el('priceBottom').valueAsNumber},el('visionLevel').valueAsNumber,c.height);el('calibrationStatus').textContent='Nível manual marcado na imagem. Não é uma cotação ao vivo.';}
       catch(e){markedY=null;el('calibrationStatus').textContent=e.message;}redrawVision();
     };
-    let captureTimer=null,capturing=false;
+    let captureTimer=null,capturing=false,activeStream=null,activeVideo=null,frameId=null,watchdog=null,lastFrameAt=0,sessionTimer=null,authorizedContinuous=false;
+    function analyzeVisual(){visualReading=visionImage&&roi?inspectChart(visionImage.data,c.width,c.height,roi):null;el('visualResult').textContent=visualReading?.ok?visualReading.candles.length+' candidatos anteriores ao último candle · tendência visual '+visualReading.trend+' · níveis em pixels': 'Leitura insuficiente. Nenhuma marcação automática exibida.';}
+    el('pickRegion').onclick=()=>{if(!visionImage)return;regionPicking=true;regionStart=null;picking=false;visualEnabled=false;visualReading=null;roi=null;el('visualResult').textContent='Clique em dois cantos opostos do gráfico, excluindo menus e eixos.';redrawVision();};
+    el('autoVision').onclick=()=>{if(!roi)return;visualEnabled=true;analyzeVisual();redrawVision();};
+    el('hideVisual').onclick=()=>{visualEnabled=false;visualReading=null;el('visualResult').textContent='Marcações ocultas.';redrawVision();};
+    function endCapture(reason){clearTimeout(sessionTimer);clearInterval(watchdog);if(activeVideo&&frameId!==null)activeVideo.cancelVideoFrameCallback(frameId);frameId=null;activeStream?.getTracks().forEach(t=>t.stop());if(activeVideo)activeVideo.srcObject=null;activeStream=null;activeVideo=null;capturing=false;el('stopVision').disabled=true;el('continuousVision').disabled=false;el('pickAnchors').disabled=false;el('captureWindow').disabled=false;el('authorizeCapture').disabled=!el('captureWindow').value;el('listWindows').disabled=false;if(reason){resetVision();el('captureStatus').textContent=reason;}}
+    window.addEventListener('pagehide',()=>endCapture());
     const disarm=()=>{clearTimeout(captureTimer);el('captureOnce').disabled=true;window.nexus.visionDisarm().catch(()=>{});};
     el('listWindows').onclick=async()=>{
       disarm();el('listWindows').disabled=true;el('captureWindow').disabled=true;el('authorizeCapture').disabled=true;
       try{const rows=await window.nexus.visionWindows();el('captureWindow').replaceChildren(new Option('Selecione uma janela',''),...rows.map(s=>new Option(s.name,s.id)));el('captureWindow').disabled=!rows.length;el('captureStatus').textContent=rows.length?'Selecione somente uma janela de gráfico.':'Nenhuma janela disponível.';}catch{el('captureStatus').textContent='Listagem indisponível.';}finally{el('listWindows').disabled=false;}
     };
+    el('continuousVision').onchange=()=>disarm();
+    el('stopVision').onclick=()=>{visionGeneration++;endCapture('Monitoramento encerrado; imagem e marcações removidas.');disarm();};
     el('captureWindow').onchange=()=>{disarm();el('authorizeCapture').disabled=!el('captureWindow').value;};
     el('authorizeCapture').onclick=async()=>{
       disarm();el('authorizeCapture').disabled=true;el('captureWindow').disabled=true;el('listWindows').disabled=true;
-      try{const ok=await window.nexus.visionArm(el('captureWindow').value);if(ok){el('captureOnce').disabled=false;el('captureStatus').textContent='Autorizado. Pressione Capturar imagem em até 30 segundos.';captureTimer=setTimeout(()=>{disarm();el('captureStatus').textContent='Autorização expirada.';},30000);}else el('captureStatus').textContent='Captura cancelada.';}catch{el('captureStatus').textContent='Não foi possível autorizar.';}finally{el('captureWindow').disabled=false;el('authorizeCapture').disabled=!el('captureWindow').value;el('listWindows').disabled=false;}
+      try{authorizedContinuous=el('continuousVision').checked;const ok=await window.nexus.visionArm(el('captureWindow').value,authorizedContinuous);if(ok){el('captureOnce').disabled=false;el('captureStatus').textContent='Autorizado. Pressione Capturar imagem em até 30 segundos.';captureTimer=setTimeout(()=>{disarm();el('captureStatus').textContent='Autorização expirada.';},30000);}else el('captureStatus').textContent='Captura cancelada.';}catch{el('captureStatus').textContent='Não foi possível autorizar.';}finally{el('captureWindow').disabled=false;el('authorizeCapture').disabled=!el('captureWindow').value;el('listWindows').disabled=false;}
     };
     el('captureOnce').onclick=async()=>{
-      if(capturing)return;capturing=true;clearTimeout(captureTimer);el('captureOnce').disabled=true;el('authorizeCapture').disabled=true;el('captureWindow').disabled=true;el('listWindows').disabled=true;
+      if(capturing)return;capturing=true;clearTimeout(captureTimer);el('continuousVision').disabled=true;el('stopVision').disabled=false;el('captureOnce').disabled=true;el('authorizeCapture').disabled=true;el('captureWindow').disabled=true;el('listWindows').disabled=true;
       resetVision();const token=visionGeneration;let stream=null,video=null,timer=null;
       try{
         // User gesture is still active; main process grants the exact armed window once.
-        stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+        stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{max:5}},audio:false});
         if(token!==visionGeneration)throw Error('Cancelada');
         video=document.createElement('video');video.muted=true;video.srcObject=stream;
         await Promise.race([video.play(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tempo de captura excedido')),5000);})]);clearTimeout(timer);
         if(!video.videoWidth||!video.videoHeight||token!==visionGeneration)throw Error('Quadro indisponível');
-        const scale=Math.min(1,1000/video.videoWidth,1000/video.videoHeight);
-        c.width=Math.max(1,Math.round(video.videoWidth*scale));c.height=Math.max(1,Math.round(video.videoHeight*scale));ctx.drawImage(video,0,0,c.width,c.height);
-        // Stop immediately after one frame; image stays local and is never a price source.
-        stream.getTracks().forEach(t=>t.stop());visionImage=ctx.getImageData(0,0,c.width,c.height);visionBoxes=visualCandidates(visionImage.data,c.width,c.height);c.hidden=false;el('calibrationPanel').hidden=false;redrawVision();el('visionStatus').textContent=visionBoxes.length+' formas candidatas · imagem estática, não candles confirmados.';el('captureStatus').textContent='Imagem única capturada; compartilhamento encerrado.';
-      }catch{if(token===visionGeneration){resetVision();el('captureStatus').textContent='Captura indisponível ou cancelada. Nenhum dado foi usado para simulação.';}}
-      finally{clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());if(video)video.srcObject=null;capturing=false;disarm();el('captureWindow').disabled=false;el('authorizeCapture').disabled=!el('captureWindow').value;el('listWindows').disabled=false;}
+        const w=video.videoWidth,h=video.videoHeight,scale=Math.min(1,1000/w,1000/h);
+        c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+        function readFrame(){
+          ctx.drawImage(video,0,0,c.width,c.height);visionImage=ctx.getImageData(0,0,c.width,c.height);
+          visionBoxes=visualCandidates(visionImage.data,c.width,c.height);c.hidden=false;el('visualTools').hidden=false;
+          if(visualEnabled)analyzeVisual();
+          el('visionStatus').textContent=visionBoxes.length+' formas candidatas · '+(authorizedContinuous?'prévia visual contínua':'imagem estática');
+          redrawVision();
+        }
+        readFrame();
+        if(!authorizedContinuous){el('calibrationPanel').hidden=false;el('captureStatus').textContent='Imagem única capturada; compartilhamento encerrado.';return;}
+        activeStream=stream;activeVideo=video;el('calibrationPanel').hidden=true;el('pickAnchors').disabled=true;
+        el('captureStatus').textContent='Monitoramento visual ativo · até 10 min · sem áudio. Selecione a região do gráfico.';
+        lastFrameAt=Date.now();let lastRead=0;
+        const onFrame=()=>{
+          if(activeVideo!==video)return;
+          lastFrameAt=Date.now();
+          if(video.videoWidth!==w||video.videoHeight!==h||token!==visionGeneration){endCapture('Dimensão ou referência alterada. Capture novamente.');return;}
+          if(lastFrameAt-lastRead>=1000){try{readFrame();lastRead=lastFrameAt;}catch{endCapture('Leitura visual perdida.');return;}}
+          frameId=video.requestVideoFrameCallback(onFrame);
+        };
+        frameId=video.requestVideoFrameCallback(onFrame);
+        stream.getVideoTracks()[0].addEventListener('ended',()=>{if(activeVideo===video)endCapture('Compartilhamento encerrado pela fonte.');},{once:true});
+        watchdog=setInterval(()=>{if(Date.now()-lastFrameAt>4000)endCapture('Sem novos quadros; marcações removidas.');},1000);
+        sessionTimer=setTimeout(()=>endCapture('Limite de dez minutos atingido; autorize novamente.'),600000);
+      }catch{if(token===visionGeneration){resetVision();el('captureStatus').textContent='Captura indisponível ou cancelada.';}}
+      finally{clearTimeout(timer);disarm();if(!activeStream){stream?.getTracks().forEach(t=>t.stop());if(video)video.srcObject=null;endCapture();}}
     };
     el('visionFile').onchange=async()=>{
-      const f=el('visionFile').files[0];el('visionFile').value='';if(!f)return;resetVision();const token=visionGeneration;
+      const f=el('visionFile').files[0];el('visionFile').value='';if(!f)return;endCapture();resetVision();const token=visionGeneration;
       if(f.size>8000000||!['image/png','image/jpeg','image/webp'].includes(f.type)){el('visionStatus').textContent='Imagem não suportada (limite 8 MB).';return;}
       try{
         const img=await createImageBitmap(f);
@@ -124,7 +158,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
         if(img.width*img.height>24000000){img.close();throw Error('Imagem excede o limite de resolução.');}
         const scale=Math.min(1,1000/img.width,1000/img.height);c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));ctx.drawImage(img,0,0,c.width,c.height);img.close();
         visionImage=ctx.getImageData(0,0,c.width,c.height);visionBoxes=visualCandidates(visionImage.data,c.width,c.height);
-        el('visionStatus').textContent=visionBoxes.length+' formas candidatas de cor · inspeção heurística, não contagem de candles.';c.hidden=false;el('calibrationPanel').hidden=false;redrawVision();
+        el('visionStatus').textContent=visionBoxes.length+' formas candidatas de cor · inspeção heurística, não contagem de candles.';c.hidden=false;el('calibrationPanel').hidden=false;el('visualTools').hidden=false;redrawVision();
       }catch(e){if(token===visionGeneration){resetVision();el('visionStatus').textContent='Não foi possível analisar a imagem.';}}
     };
     for(const d of displays)el('display').add(new Option(d.name,d.id));
@@ -202,7 +236,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
       el('start').disabled=el('stop').disabled=true;
       try {
         await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked,scan:el('scan').checked,scanAll:el('scanAll').checked,risk:readRisk()} : null);
-        running=active;if(!active){alertRule=null;el('alertStatus').textContent='Alerta encerrado com a sessão.';}
+        running=active;if(!active){endCapture('Sessão encerrada; captura visual parada.');alertRule=null;el('alertStatus').textContent='Alerta encerrado com a sessão.';}
       } catch (e) {el('status').textContent='Falha ao controlar a sessão: '+(e.message||'verifique os limites');}
       el('scannerPanel').hidden=!(running && el('scan').checked);
       el('scanAll').disabled=el('scan').disabled=el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;

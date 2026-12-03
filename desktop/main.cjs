@@ -99,7 +99,7 @@ else {
         const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:0,height:0},fetchWindowIcons:false});
         const target=sources.find(s=>s.id===a.id&&s.name===a.name);
         if(!alive(panel)||request.frame!==panel.webContents.mainFrame||Date.now()>=a.expires||!target){cb(null);return;}
-        cb({video:{id:target.id,name:target.name}});
+        cb({video:target});
       }catch{cb(null);}
     });
     panel = create('index.html',{width:1280,height:820,minWidth:640,minHeight:480});
@@ -142,13 +142,13 @@ ipcMain.handle('vision:windows',async event=>{
   const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:0,height:0},fetchWindowIcons:false});
   return sources.filter(s=>/^window:\d+:\d+$/.test(s.id)&&s.name&&s.name!=='NexusAI Desktop'&&s.name!=='Nexus HUD').slice(0,100).map(s=>({id:s.id,name:s.name}));
 });
-ipcMain.handle('vision:arm',async(event,id)=>{
-  if(!trusted(event,panel,'index.html')||typeof id!=='string'||!/^window:\d+:\d+$/.test(id))throw Error('Janela inválida');
+ipcMain.handle('vision:arm',async(event,id,continuous=false)=>{
+  if(!trusted(event,panel,'index.html')||typeof continuous!=='boolean'||typeof id!=='string'||!/^window:\d+:\d+$/.test(id))throw Error('Janela inválida');
   captureGate.clear();
   const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:0,height:0},fetchWindowIcons:false});
   const chosen=sources.find(s=>s.id===id&&s.name&&s.name!=='NexusAI Desktop'&&s.name!=='Nexus HUD');
   if(!chosen||!alive(panel))throw Error('Janela indisponível');
-  const result=await dialog.showMessageBox(panel,{type:'warning',title:'Autorizar uma captura local',message:'Capturar uma imagem desta janela?',detail:chosen.name+'\nA janela inteira poderá ser lida em memória. Use apenas uma janela dedicada ao gráfico, sem senhas, saldo ou dados pessoais. Sem áudio, gravação em disco ou envio externo. A autorização vence em 30 segundos.',buttons:['Cancelar','Autorizar'],defaultId:0,cancelId:0});
+  const result=await dialog.showMessageBox(panel,{type:'warning',title:'Autorizar uma captura local',message:continuous?'Monitorar esta janela por até 10 minutos?':'Capturar uma imagem desta janela?',detail:chosen.name+'\nA janela inteira poderá ser lida em memória. Use apenas uma janela dedicada ao gráfico, sem senhas, saldo ou dados pessoais. Sem áudio, gravação em disco ou envio externo. A autorização para iniciar vence em 30 segundos. A sessão visual pode ser encerrada a qualquer momento.',buttons:['Cancelar','Autorizar'],defaultId:0,cancelId:0});
   if(result.response!==1||!alive(panel))return false;
   captureGate.arm(chosen.id,chosen.name,panel.webContents.id);return true;
 });
