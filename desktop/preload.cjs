@@ -1,5 +1,7 @@
 const {contextBridge,ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('nexus',{
+  visualHud:reading=>ipcRenderer.invoke('vision:hud',reading),
+  onVisual:listener=>ipcRenderer.on('vision:update',(_event,reading)=>listener(reading)),
   visionWindows:()=>ipcRenderer.invoke('vision:windows'),
   visionArm:(id,continuous)=>ipcRenderer.invoke('vision:arm',id,continuous),
   visionDisarm:()=>ipcRenderer.invoke('vision:disarm'),

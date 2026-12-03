@@ -4,7 +4,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Feed, PAIRS, PERIODS } = require('./core/feed.cjs');
 const { Journal } = require('./core/journal.cjs');
-let panel, hud, journal;
+let panel, hud, journal, visualHud;
 const captureGate=new (require('./core/capture-gate.cjs').CaptureGate)();
 let layout={display:'panel',corner:'NE',scale:1};
 function positionHud() {
@@ -52,6 +52,7 @@ function create(name, options) {
 }
 function stop() {
   captureGate.clear();
+  if(alive(visualHud))visualHud.close();
   simulate=false;
   scanner.stop();
   feed.stop();
@@ -62,7 +63,7 @@ function trusted(event,w,name) {
     event.senderFrame === w.webContents.mainFrame && event.senderFrame.url === pathToFileURL(file(name)).href;
 }
 ipcMain.handle('session:read',event=>{
-  if (!trusted(event,panel,'index.html') && !trusted(event,hud,'hud.html')) throw Error('Origem inválida');
+  if (!trusted(event,panel,'index.html') && !trusted(event,hud,'hud.html') && !trusted(event,visualHud,'visual-hud.html')) throw Error('Origem inválida');
   return {state,displays:screen.getAllDisplays().map((d,i)=>({id:String(d.id),name:'Monitor '+(i+1)})),pairs:PAIRS,periods:PERIODS,selection:journal?.selection()};
 });
 ipcMain.handle('session:set',(event, selection)=>{
@@ -103,7 +104,7 @@ else {
       }catch{cb(null);}
     });
     panel = create('index.html',{width:1280,height:820,minWidth:640,minHeight:480});
-    screen.on('display-metrics-changed',positionHud);
+    screen.on('display-metrics-changed',()=>{positionHud();if(alive(visualHud))visualHud.close();});
     screen.on('display-removed',positionHud);
     panel.webContents.on('render-process-gone',stop);
     panel.on('closed',()=>{stop();app.quit();});
@@ -153,3 +154,18 @@ ipcMain.handle('vision:arm',async(event,id,continuous=false)=>{
   captureGate.arm(chosen.id,chosen.name,panel.webContents.id);return true;
 });
 ipcMain.handle('vision:disarm',event=>{if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');captureGate.clear();});
+
+ipcMain.handle('vision:hud',(event,reading)=>{
+ if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');
+ if(reading===null){if(alive(visualHud))visualHud.close();return;}
+ if(!reading||typeof reading.ok!=='boolean'||!Number.isInteger(reading.count)||reading.count<0||reading.count>500||!(reading.trend===null||['alta','baixa','lateral'].includes(reading.trend))||(!reading.ok&&(reading.count!==0||reading.trend!==null))||(reading.ok&&(reading.count<8||reading.trend===null)))throw Error('Leitura visual inválida');
+ if(!alive(visualHud)){
+  const a=screen.getDisplayMatching(panel.getBounds()).workArea;
+  visualHud=create('visual-hud.html',{x:a.x+12,y:a.y+12,width:264,height:164,frame:false,transparent:true,alwaysOnTop:true,focusable:false,skipTaskbar:true,resizable:false});
+  visualHud.setIgnoreMouseEvents(true);
+  visualHud.on('closed',()=>{visualHud=null;});
+ }
+ const w=visualHud;
+ const send=()=>{if(alive(w))w.webContents.send('vision:update',reading);};
+ if(w.webContents.isLoadingMainFrame())w.webContents.once('did-finish-load',send);else send();
+});
