@@ -24,6 +24,7 @@ const {Scanner}=require('./core/scanner.cjs');
 const scanner=new Scanner();
 const feed = new Feed(update => {
   scanner.record(update);
+  if(simulate && /Desconectado|Dados atrasados|Dados inválidos|Mercado fechado|Ativo indisponível|Consulta recusada/.test(update.status))simulate=false;
   if (update.analysis && journal) {
     try { journal.record(update); } catch { storageError = 'Falha ao gravar histórico'; simulate=false; }
   }
@@ -35,7 +36,7 @@ const feed = new Feed(update => {
       totals=paper.summary(journal.db);
     } catch { simulate=false; storageError='Falha no registro · simulação interrompida'; }
   }
-  state = {...update,storageError,totals,risk};
+  state = {...update,storageError,totals,risk,simulate};
   for (const w of [panel,hud]) if (alive(w)) w.webContents.send('session:update',state);
 });
 function create(name, options) {
@@ -51,6 +52,7 @@ function create(name, options) {
 }
 function stop() {
   captureGate.clear();
+  simulate=false;
   scanner.stop();
   feed.stop();
   if (alive(hud)) hud.close();
@@ -78,7 +80,7 @@ ipcMain.handle('session:set',(event, selection)=>{
   }
   if (journal) { try { journal.saveSelection(selection.pair,selection.period); } catch { storageError='Falha ao salvar preferências'; } }
   simulate=selection.simulate===true && Boolean(journal) && !storageError;
-  if(selection.scan===true) scanner.start(selection.pair,selection.period); else scanner.stop();
+  if(selection.scan===true) scanner.start(selection.pair,selection.period,selection.scanAll===true); else scanner.stop();
   feed.start(selection.pair,selection.period);
 });
 if (!app.requestSingleInstanceLock()) app.quit();

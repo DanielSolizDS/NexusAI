@@ -34,7 +34,7 @@ function paint(update) {
   }
   const label = pair ? pair.slice(0,3)+'/'+pair.slice(3)+' · '+periods[period] : '';
   el('status').textContent=[status,risk,storageError].filter(Boolean).join(' · ');
-  el('paper').textContent=totals?'Simulação local · '+totals.wins+' WIN · '+totals.losses+' LOSS'+(panel?' · '+totals.balance.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):''):'';
+  el('paper').textContent=totals?(update.simulate?'Simulação local ativa':'Simulação local desativada')+' · '+totals.wins+' WIN · '+totals.losses+' LOSS'+(panel?' · '+totals.balance.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):''):'';
   document.body.classList.toggle('offline',status!=='Ao vivo');
   if (!panel) el('selection').textContent=label || 'NexusAI';
   const message = analysis ? 'Tendência '+analysis.trend+' · '+(analysis.patterns?.join(', ') || analysis.pattern) : '';
@@ -138,8 +138,9 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
       if(el('scannerPanel').hidden)return;
       try {
         const rows=await window.nexus.scanner();
+        el('scannerCoverage').textContent=rows.filter(r=>r.analysis).length+' leituras atuais / '+rows.length+' combinações previstas';
         el('scanner').replaceChildren(...rows.map(r=>{
-          const li=document.createElement('li');li.textContent=[r.pair,periods[r.period],r.status,r.analysis?.trend,r.analysis?.pattern,r.analysis?.confluence?.score!=null?r.analysis.confluence.score+'/100':null].filter(Boolean).join(' · ');return li;
+          const li=document.createElement('li');li.textContent=[r.pair,periods[r.period],r.status,r.analysis?.trend,r.analysis?.pattern,r.seen==null?'Não consultado':new Date(r.seen).toLocaleTimeString('pt-BR'),r.analysis?.confluence?.score!=null?r.analysis.confluence.score+'/100':null].filter(Boolean).join(' · ');return li;
         }));
       } catch {el('scanner').textContent='Scanner indisponível';}
     },3000);
@@ -200,11 +201,11 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
     async function set(active) {
       el('start').disabled=el('stop').disabled=true;
       try {
-        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked,scan:el('scan').checked,risk:readRisk()} : null);
+        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked,scan:el('scan').checked,scanAll:el('scanAll').checked,risk:readRisk()} : null);
         running=active;if(!active){alertRule=null;el('alertStatus').textContent='Alerta encerrado com a sessão.';}
       } catch (e) {el('status').textContent='Falha ao controlar a sessão: '+(e.message||'verifique os limites');}
       el('scannerPanel').hidden=!(running && el('scan').checked);
-      el('scan').disabled=el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;
+      el('scanAll').disabled=el('scan').disabled=el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;
       el('stop').disabled=!running;for(const k of riskKeys)el(k).disabled=running;
     }
     el('start').disabled=false;

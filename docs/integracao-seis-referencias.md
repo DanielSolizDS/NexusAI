@@ -23,3 +23,6 @@ Limites conservadores por sessão (dia UTC): perdas, meta, quantidade, sequênci
 
 ## Captura única experimental de janela
 Lista somente janelas, sem miniaturas. Escolha explícita, confirmação nativa, autorização descartável por 30 s, vinculada ao renderer confiável e ao ID/nome da janela. Sem áudio, captura contínua, disco ou rede. Captura a janela inteira, portanto use janela exclusiva do gráfico sem dados pessoais. Quadro analisado visualmente e calibrado manualmente; nunca convertido em cotação oficial ou resultado. Electron 45 exige permissão display-capture: https://www.electronjs.org/docs/latest/api/session . Teste unitário do controle de autorização; ainda exige teste interativo Windows com uma janela real.
+
+## Scanner e proteção de sessão
+Scanner com chaves ativo/período e rodízio opcional nos quatro períodos, limitado a dois canais adicionais. Resultados ausentes e vencidos são explicitamente diferenciados. Não equivale a 36 streams simultâneos. Simulação é desabilitada após desconexão, dados atrasados ou inválidos e indisponibilidade da fonte; a leitura pode reconectar, mas novas operações virtuais exigem parar e iniciar novamente. Testes de rodízio e callbacks antigos adicionados.
