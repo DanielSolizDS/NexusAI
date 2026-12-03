@@ -15,7 +15,7 @@ function session(t) {
   send({msg_type:'active_symbols',req_id:1,active_symbols:[{underlying_symbol:'frxEURUSD'}]});
   send({msg_type:'candles',req_id:2,candles:Array.from({length:6},(_,i)=>bar(base+i*60))});
   const live=(extra={})=>send({msg_type:'ohlc',ohlc:{...bar(base+305),open_time:base+300,symbol:'frxEURUSD',granularity:60,...extra}});
-  return {feed,socket,events,live,advance:()=>{now+=60000;}};
+  return {feed,socket,events,live,advance:(ms=60000)=>{now+=ms;}};
 }
 test('valida quatro períodos e preços',()=>{
   for(const p of PERIODS) assert.equal(candle(bar(base),p).epoch,base);
@@ -40,4 +40,20 @@ test('exclui vela histórica parcial e conserva apenas a sequência posterior',(
   const result=historySegment([bar(base+300),bar(base+7),bar(base),bar(base+600)],300);
   assert.deepEqual(result.map(b=>b.epoch),[base+300,base+600]);
   assert.throws(()=>historySegment([{...bar(base+7),low:-1}],300));
+});
+
+test('heartbeat refreshes forming candle without changing confirmed analysis or enabling entry',t=>{
+ const s=session(t);s.live();const first=s.events.at(-1);
+ assert.equal(first.forming.epoch,base+300);
+ assert.equal(first.analysis.epoch,base+240);
+ s.advance(1500);s.live({epoch:base+306,high:100});
+ const next=s.events.at(-1);
+ assert.equal(next.heartbeat,true);assert.equal(next.forming.high,100);
+ assert.equal(next.analysis.freshClose,false);assert.equal(next.analysis.resistance,3);
+});
+test('gap invalidates active analysis before accumulating a new segment',t=>{
+ const s=session(t);s.live();s.advance(120000);
+ s.live({epoch:base+425,open_time:base+420});
+ assert.ok(s.events.some(e=>e.status.includes('Lacuna de mercado')&&e.analysis===null));
+ assert.equal(s.events.at(-1).analysis,null);
 });

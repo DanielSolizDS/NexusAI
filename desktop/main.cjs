@@ -24,15 +24,15 @@ const {Scanner}=require('./core/scanner.cjs');
 const scanner=new Scanner();
 const feed = new Feed(update => {
   scanner.record(update);
-  if(simulate && /Desconectado|Dados atrasados|Dados inválidos|Mercado fechado|Ativo indisponível|Consulta recusada/.test(update.status))simulate=false;
-  if (update.analysis && journal) {
+  if(simulate && /Desconectado|Dados atrasados|Dados inválidos|Lacuna de mercado|Mercado fechado|Ativo indisponível|Consulta recusada/.test(update.status))simulate=false;
+  if (update.analysis && journal && !update.heartbeat) {
     try { journal.record(update); } catch { storageError = 'Falha ao gravar histórico'; simulate=false; }
   }
   let totals=null, risk='';
   if (journal) {
     try {
       if (!update.analysis || storageError) paper.cancel(journal.db,storageError || update.status);
-      else if (simulate && update.analysis.freshClose) risk=paper.onBar(journal.db,update.pair,update.period,update.analysis,limits);
+      else if (simulate && !update.heartbeat && update.analysis.freshClose) risk=paper.onBar(journal.db,update.pair,update.period,update.analysis,limits);
       totals=paper.summary(journal.db);
     } catch { simulate=false; storageError='Falha no registro · simulação interrompida'; }
   }

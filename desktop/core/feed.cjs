@@ -50,8 +50,8 @@ class Feed {
   constructor(publish, open = url => new WebSocket(url), clock = Date.now) {
     Object.assign(this,{publish,open,clock});
   }
-  report(status,analysis=null) {
-    this.publish({status,analysis,latency:this.latency??null,pair:this.pair,period:this.period});
+  report(status,analysis=null,forming=null,quoteTime=null,heartbeat=false) {
+    this.publish({status,analysis,forming,quoteTime,heartbeat,latency:this.latency??null,pair:this.pair,period:this.period});
   }
   stop() {
     clearTimeout(this.retry);
@@ -72,7 +72,7 @@ class Feed {
     const symbol = 'frx' + this.pair;
     const period = this.period;
     const rows = [];
-    let lastMessage = this.clock(), lastQuote = 0, snapshot = false, lastClosed = 0, clockRequest = null, offset = null, lastLiveBucket = null;
+    let lastMessage = this.clock(), lastQuote = 0, snapshot = false, lastClosed = 0, clockRequest = null, offset = null, lastLiveBucket = null, cachedAnalysis=null, lastPaint=0;
     this.latency = null;
     this.stale = false;
     this.report('Conectando');
@@ -123,6 +123,8 @@ class Feed {
           if (stamp < bar.epoch*1000 || stamp >= (bar.epoch+period)*1000 || stamp < lastQuote) throw Error();
           if (age < -5000 || age > 30000) { this.stale = true; this.report('Dados atrasados'); return; }
           if(offset===null)return;
+          const gap=lastLiveBucket!==null && bar.epoch>lastLiveBucket+period;
+          if(gap){cachedAnalysis=null;this.report('Lacuna de mercado · análise suspensa');}
           const freshClose=lastLiveBucket!==null && bar.epoch===lastLiveBucket+period && stamp/1000-bar.epoch<=5 && !this.stale;
           lastLiveBucket=bar.epoch;
           lastQuote = stamp;
@@ -134,8 +136,14 @@ class Feed {
             const analysis=analyze(closed);
             analysis.freshClose=freshClose;
             analysis.confluence=confluence(closed,period,analysis);
-            this.report('Ao vivo',analysis);
+            cachedAnalysis={...analysis,freshClose:false};
+            this.report('Ao vivo',analysis,bar,stamp);
+            lastPaint=this.clock();
             lastClosed = closed.at(-1).epoch;
+          } else if(cachedAnalysis&&this.clock()-lastPaint>=1000){
+            // A forming candle is display-only. Never settle, journal or open on heartbeat.
+            this.report('Ao vivo',cachedAnalysis,bar,stamp,true);
+            lastPaint=this.clock();
           }
           this.stale = false;
         } else return;

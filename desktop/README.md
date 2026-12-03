@@ -26,3 +26,6 @@ No Windows, npm run dist -- --publish never produz o instalador. O workflow gera
 Os níveis são o mínimo e o máximo das últimas 20 velas fechadas disponíveis, com mínimo de cinco velas. A tendência compara o fechamento inicial com o final dessa janela. Os indicadores usam apenas a sequência contínua após a última lacuna. O estocástico é o %K bruto, as bandas usam desvio populacional e o ATR e RSI usam suavização de Wilder. A pontuação usa seis grupos experimentais; a série superior precisa de períodos completos. Os limites de 35 e 70 e os pesos ainda precisam de validação fora da amostra.
 
 Reconhecimento automático de janela externa, sobreposição sincronizada de linhas, autenticação em conta de corretora e modelo treinado ainda estão em desenvolvimento. O instalador de teste não é uma release estável.
+
+### Atualização de mercado
+A vela em formação é exibida separadamente, com atualização limitada a uma vez por segundo entre fechamentos; não participa da análise nem das operações virtuais. O scanner roda opcionalmente os quatro períodos com até dois canais adicionais, e expira leituras sem atualização. Lacunas, dados inválidos, atraso ou desconexão interrompem a simulação; a reconexão pode recuperar apenas a análise. Reinicie manualmente a sessão para habilitar simulação novamente.
