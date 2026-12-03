@@ -287,3 +287,6 @@ Entradas do package-lock.json, incluindo ferramentas de empacotamento e dependê
 | node_modules/yargs | 17.7.3 | MIT |
 | node_modules/yargs-parser | 21.1.1 | ISC |
 | node_modules/yocto-queue | 0.1.0 | MIT |
+
+## Revisão de 03/12/2026
+O run 47125239677 bloqueou a compilação na auditoria npm por minimatch e tar (sete vulnerabilidades altas reportadas). Atualização candidata: electron-builder 26.18.1, overrides minimatch 11.0.10 e tar 8.0.2, mantendo Node 22. A resolução do lockfile pelo CI, auditoria e compatibilidade da compilação precisam ser comprovadas; não reduzir severidade nem liberar binário antes disso. O lockfile versionado anterior ainda precisa ser substituído pelo candidato efetivamente validado. Referências: https://github.com/advisories/GHSA-cf2h-pxjq-68xw e https://github.com/advisories/GHSA-9hmx-4f52-v64x .
