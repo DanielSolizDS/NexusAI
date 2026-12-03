@@ -4,9 +4,13 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import urlparse
 import json
-from .engine import Replay, backtest
+if __package__:
+    from .engine import Replay, backtest
+else:
+    from engine import Replay, backtest
 
-WEB = Path(__file__).resolve().parent.parent / 'web'
+ROOT = Path(__file__).resolve().parent
+WEB = ROOT / 'research' / 'replay'
 lock = Lock()
 replay = Replay()
 
@@ -29,7 +33,7 @@ class Handler(BaseHTTPRequestHandler):
         assets = {'/':('index.html','text/html'), '/app.js':('app.js','text/javascript'), '/style.css':('style.css','text/css')}
         if path in assets:
             name, mime = assets[path]
-            return self.respond(200, (WEB/name).read_bytes(), mime+'; charset=utf-8')
+            return self.respond(200, ((ROOT if name == 'style.css' else WEB)/name).read_bytes(), mime+'; charset=utf-8')
         if path == '/api/state':
             with lock:
                 return self.json(replay.snapshot())
