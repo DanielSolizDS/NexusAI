@@ -86,7 +86,7 @@ jobs:
 
   portable-windows:
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: desktop
@@ -123,4 +123,14 @@ jobs:
             desktop/portable-output/NexusAI-Portable-x64.zip
             desktop/portable-output/SHA256SUMS.txt
             desktop/portable/package-lock.json
+          if-no-files-found: error
+      - name: Build and validate Inno Setup installer from audited portable
+        shell: pwsh
+        run: ./scripts/build-installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexusai-installer-preview-unsigned
+          path: |
+            desktop/portable-output/NexusAI-Setup-x64.exe
+            desktop/portable-output/SHA256-INSTALLER.txt
           if-no-files-found: error
