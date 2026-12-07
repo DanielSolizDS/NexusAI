@@ -1,6 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$runtime = Join-Path $root 'portable/node_modules/electron/dist'
+Push-Location (Join-Path $root 'portable')
+try { $binary = node -p "require('electron')"; if ($LASTEXITCODE -ne 0) { throw 'Electron binary lookup failed' } } finally { Pop-Location }
+$runtime = Split-Path $binary -Parent
 $dest = Join-Path $root 'portable-output'
 if (!(Test-Path (Join-Path $runtime 'electron.exe'))) { throw 'Electron runtime not installed' }
 if (Test-Path $dest) { throw 'Use a clean portable-output directory' }

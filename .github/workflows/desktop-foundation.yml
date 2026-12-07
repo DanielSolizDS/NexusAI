@@ -109,6 +109,17 @@ jobs:
       - name: Install audited runtime
         working-directory: desktop/portable
         run: npm ci --no-fund
+      - name: Download pinned Electron binary using installed CLI
+        working-directory: desktop/portable
+        shell: pwsh
+        run: ./node_modules/.bin/install-electron.cmd
+      - name: Validate source syntax before packaging
+        shell: pwsh
+        run: |
+          Get-ChildItem core,ui,scripts -Recurse -File -Include *.cjs,*.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          node --check main.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check preload.cjs
       - name: Build portable and smoke test
         shell: pwsh
         run: ./scripts/build-portable.ps1

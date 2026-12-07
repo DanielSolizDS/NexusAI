@@ -249,7 +249,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
       el('start').disabled=el('stop').disabled=true;
       try {
         await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').value==='auto',scan:el('scan').checked,scanAll:el('scanAll').checked,risk:readRisk()} : null);
-        running=active;if(!active){endCapture('Sessão encerrada; captura visual parada.');alertRule=null;el('alertStatus').textContent='Alerta encerrado com a sessão.';}
+        running=active;if(!active){await stopIQ();endCapture('Sessão encerrada; captura visual parada.');alertRule=null;el('alertStatus').textContent='Alerta encerrado com a sessão.';}
       } catch (e) {el('status').textContent='Falha ao controlar a sessão: '+(e.message||'verifique os limites');}
       el('scannerPanel').hidden=!(running && el('scan').checked);
       el('scanAll').disabled=el('scan').disabled=el('simulate').disabled=el('pair').disabled=el('period').disabled=el('start').disabled=running;

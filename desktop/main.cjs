@@ -54,7 +54,7 @@ function create(name, options) {
 }
 function stop() {
   captureGate.clear();
-  closeIQHud();
+  resetIQ();
   if(alive(visualHud))visualHud.close();
   simulate=false;
   if(journal)try{paper.cancel(journal.db,'Parado pelo usuário');}catch{storageError='Falha ao cancelar simulação';}
