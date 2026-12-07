@@ -1,0 +1,5 @@
+# Holographic HUD — proposed design, not implemented
+
+Extend desktop/foundation with a small animated futuristic robot, transparent movable always-on-top HUD, minimize and pause controls, local voice alerts, visible capture indicator, reduced-motion option and click-through mode. Avoid obscuring broker controls. Display observed account mode, balance, currency, asset, timeframe, payout, stake, expiry and candle patterns with timestamps and confidence. Blue analyzing, green upward hypothesis, red downward hypothesis, amber wait, purple processing, white paused; always include text labels. Unknown/stale observations must suppress directional hypotheses. Never capture credentials or submit orders.
+
+User stated starting bankroll BRL 100. Proposed configurable paper-only defaults: BRL 100 initial balance, BRL 2 stake, BRL 6 daily loss limit, three consecutive losses, no martingale. Respect minimum stake and currency; no real execution. Observed real balance is read-only and separate from paper ledger. Validate HUD placement, capture exclusion, animation performance, OCR, voice controls and risk limits before claiming functionality.
