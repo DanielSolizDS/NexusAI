@@ -59,6 +59,8 @@ window.nexus.subscribe(paint);
 if(!panel)window.nexus.onSpeech(on=>document.body.classList.toggle('speaking',on));
 window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
   if (panel) {
+    el('openIQ').onclick=async()=>{el('openIQ').disabled=true;try{const r=await window.nexus.openBroker('iqoption');el('brokerStatus').textContent=r.opened?'Navegador solicitado. Entre pelo site oficial; sessão não verificada.':'Não foi possível abrir.';}catch{el('brokerStatus').textContent='Não foi possível abrir o navegador.';}finally{el('openIQ').disabled=false;}};
+    el('observeIQ').onclick=()=>{el('visionSection').scrollIntoView({block:'start'});el('listWindows').click();};
     let iqGeneration=0,iqTimer=null;
     async function stopIQ(){iqGeneration++;clearTimeout(iqTimer);el('iqState').textContent='Desconectado';el('iqDetail').textContent='';await window.nexus.iqStop().catch(()=>{});}
     el('iqStop').onclick=stopIQ;

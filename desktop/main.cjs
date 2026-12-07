@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, session, screen, desktopCapturer, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, session, screen, desktopCapturer, dialog, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Feed, PAIRS, PERIODS } = require('./core/feed.cjs');
@@ -192,3 +192,5 @@ ipcMain.handle('iq:read',async event=>{
  return require('./core/iq-snapshot.cjs').inspectSnapshot(JSON.parse(buf.subarray(0,bytesRead).toString('utf8')));
  }finally{await f.close();}
 });
+
+ipcMain.handle('broker:open',async(event,id)=>{if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');return require('./core/broker-launch.cjs').openBroker(id,url=>shell.openExternal(url));});
