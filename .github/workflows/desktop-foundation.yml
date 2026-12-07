@@ -87,3 +87,36 @@ jobs:
         with:
           node-version: '22'
       - run: node desktop/scripts/public-feed.cjs ${{ matrix.period }}
+
+  portable-windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Resolve isolated Electron-only runtime
+        working-directory: desktop/portable
+        run: npm install --package-lock-only --ignore-scripts --no-fund
+      - name: Audit portable dependency tree before installation
+        working-directory: desktop/portable
+        run: npm audit --audit-level=moderate
+      - name: Install audited runtime
+        working-directory: desktop/portable
+        run: npm ci --no-fund
+      - name: Build portable and smoke test
+        shell: pwsh
+        run: ./scripts/build-portable.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexusai-portable-preview-unsigned
+          path: |
+            desktop/portable-output/NexusAI-Portable-x64.zip
+            desktop/portable-output/SHA256SUMS.txt
+            desktop/portable/package-lock.json
+          if-no-files-found: error
