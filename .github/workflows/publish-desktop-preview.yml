@@ -1,0 +1,56 @@
+name: Publish verified desktop preview
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-desktop-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-nexusai-desktop-preview
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: '47844008852'
+      BUILD_COMMIT: '58d268c9a8861361733710bc5c67a3203df9e83f'
+      RELEASE_TAG: 'desktop-v0.1.0-preview.1'
+    steps:
+      - name: Confirm exact audited Windows build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" | jq -e --arg sha "$BUILD_COMMIT" '.head_sha == $sha and .status == "completed"'
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/jobs" | jq -e '.jobs | any(.name == "portable-windows" and .conclusion == "success" and any(.steps[]; .name == "Build and validate Inno Setup installer from audited portable" and .conclusion == "success") and any(.steps[]; .name == "Audit portable dependency tree before installation" and .conclusion == "success"))'
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/artifacts" | jq -e '.artifacts | any(.id == 16071151815 and .name == "nexusai-installer-preview-unsigned" and .expired == false)'
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/artifacts" | jq -e '.artifacts | any(.id == 16070497631 and .name == "nexusai-portable-preview-unsigned" and .expired == false)'
+      - name: Download and verify installer and portable checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$BUILD_RUN" --name nexusai-installer-preview-unsigned --dir installer
+          gh run download "$BUILD_RUN" --name nexusai-portable-preview-unsigned --dir portable
+          (cd installer && sha256sum --check --strict SHA256-INSTALLER.txt)
+          (cd portable && sha256sum --check --strict SHA256SUMS.txt)
+          test -s installer/NexusAI-Setup-x64.exe
+          test -s portable/NexusAI-Portable-x64.zip
+      - name: Publish public preview release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --json tagName >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to replace public assets.'
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" \
+            installer/NexusAI-Setup-x64.exe installer/SHA256-INSTALLER.txt \
+            portable/NexusAI-Portable-x64.zip portable/SHA256SUMS.txt \
+            --target "$BUILD_COMMIT" --prerelease --title 'NexusAI Desktop 0.1.0 Preview' \
+            --notes "Previa Windows x64 sem assinatura digital. O job portable-windows aprovou auditoria, instalacao, abertura, reinicializacao e desinstalacao. Somente simulacao; nenhuma ordem real. Build: https://github.com/$GH_REPO/actions/runs/$BUILD_RUN . A rota legada Electron Builder continua bloqueada."
