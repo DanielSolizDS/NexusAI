@@ -18,12 +18,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: npm install --package-lock-only --ignore-scripts --no-fund
-      - name: Export reviewed dependency lock candidate
-        shell: bash
-        run: gzip -c package-lock.json | base64 -w 3000
-      - run: npm ci --no-fund
       - run: npm audit --audit-level=moderate
+      - run: npm ci --no-fund
       - name: Validate JavaScript syntax
         shell: pwsh
         run: |
@@ -100,9 +96,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - name: Resolve isolated Electron-only runtime
-        working-directory: desktop/portable
-        run: npm install --package-lock-only --ignore-scripts --no-fund
       - name: Audit portable dependency tree before installation
         working-directory: desktop/portable
         run: npm audit --audit-level=moderate
