@@ -1,0 +1,32 @@
+# NexusAI — backlog verificado (2026-12-07)
+
+Base verificada: desktop/foundation, commit 674efa44c9e0f48381d27467159922be0a6cf83b, PR #2 aberto e não mesclado. Desktop CI: 52/52 testes unitários aprovados, dados públicos M1/M5/M15/H1 aprovados, mas pipeline Windows reprovado no npm audit (10 vulnerabilidades moderadas na cadeia de glob, GHSA-c6wh-w8c3-cv3g). Python baseline aprovado. Novo instalador não validado. Evidência: https://github.com/DanielSolizDS/NexusAI/actions/runs/47823982196 e https://github.com/DanielSolizDS/NexusAI/actions/runs/47823982378.
+
+## P0 — bloqueios de release
+- [ ] Atualizar dependências afetadas sem desativar auditoria; revisar lockfile, repetir testes, compilar e validar instalação, abertura, reinício e desinstalação no Windows.
+- [ ] Revisar PR #2 e diferenças com main, integrar somente após CI e revisão aprovados; preservar histórico e arquivos existentes.
+- [ ] Verificar autorização e disponibilidade da corretora no Brasil; respeitar restrições. Não realizar depósitos ou ordens reais para testar.
+
+## P1 — acesso e dados IQ Option
+- [ ] Testar abertura do endereço oficial e login Google no navegador padrão em sessão de teste; não capturar credenciais nem tokens. Login interno não implementado.
+- [ ] Auditar biblioteca comunitária e permissões antes de qualquer autenticação; testar conta demo, falhas, reconexão e confirmação da modalidade da conta. Conector atual depende de JSON local, não autenticação direta no Desktop.
+- [ ] Validar correspondência entre ativo, preço, horários, candles e saldo com a fonte; payout, expiração, moeda e valor selecionado ainda não confirmados. Verificar D1 e excluir OTC por padrão.
+- [ ] Separar dados IQ Option de Deriv pública; impedir uso cruzado para liquidar operações virtuais. Integrar painel e HUD apenas com origem e frescor explícitos.
+
+## P2 — visão e HUD
+- [ ] Testar captura autorizada Windows, seleção da região, zoom, mudança de resolução, quadro atrasado e parada. Captura atual limitada a 10 minutos e formas candidatas.
+- [ ] Implementar OCR local para campos não sensíveis autorizados, incluindo saldo, modo, ativo, período, payout, valor e expiração. Não capturar senha; mascarar dados pessoais; indicar desconhecido em caso de dúvida.
+- [ ] Validar detecção vela a vela, separando vela em formação de velas fechadas. Testar padrões com fixtures e amostras rotuladas, comparar com OHLC da fonte autorizada.
+- [ ] Unificar HUD futurista animado, sinal de pesquisa, origem, status, estatísticas e voz; testar posicionamento, acessibilidade, redução de movimento, não obstrução do gráfico e consumo de recursos.
+
+## P3 — estratégia, simulação e pesquisa
+- [ ] Revisar padrões, Trader Skills e sete repositórios externos, licenças, código e dependências. Implementar somente estratégias revisadas; documentação não equivale à integração.
+- [ ] Construir base histórica com origem, timestamps e payout; separar treino, validação e teste cronologicamente; prevenir vazamento e look-ahead. Treinar e avaliar modelos sem prometer acerto.
+- [ ] Integrar modo manual de pesquisa e automático exclusivamente paper a dados IQ Option validados. Testar troca de modo, eventos duplicados, fechamento, lacunas, stop e reconciliação.
+- [ ] Manter banca virtual R$100, parâmetros ajustáveis e histórico separado do saldo observado; sem martingale, sem ordens reais. Avaliar payout, drawdown, latência, perdas, incerteza e amostra fora do treino.
+
+## P4 — entrega
+- [ ] Teste de ponta a ponta em Windows com sessão demo autorizada; confirmar o que é observado e o que é inferido. Medir precisão da leitura e latência, sem inventar dados.
+- [ ] Gerar instalador revisado, hashes, instruções e relatório de testes. Não publicar versão como estável antes dos critérios acima.
+
+Acesso Google, reconhecimento de tela integral, precisão de sinais, treinamento de IA e integração dos robôs externos não estão validados. Automação de ordens reais não faz parte desta entrega.
