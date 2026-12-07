@@ -30,3 +30,10 @@ Base verificada: desktop/foundation, commit 674efa44c9e0f48381d27467159922be0a6c
 - [ ] Gerar instalador revisado, hashes, instruções e relatório de testes. Não publicar versão como estável antes dos critérios acima.
 
 Acesso Google, reconhecimento de tela integral, precisão de sinais, treinamento de IA e integração dos robôs externos não estão validados. Automação de ordens reais não faz parte desta entrega.
+
+## Atualização de execução — 2026-12-07
+- IMPLEMENTADA: rota portátil Windows independente do electron-builder, mantendo a auditoria do instalador original. Commit 4ee29ef0cc8cbda8d82948133e69c39baa973889.
+- VALIDADA (escopo limitado): 52/52 testes unitários e auditoria npm da árvore portátil com 0 vulnerabilidades reportadas no run 47825964998. O instalador original continua bloqueado por 10 vulnerabilidades moderadas.
+- BLOQUEIO ENCONTRADO: primeira compilação portátil falhou por ausência do binário Electron, cujo download é sob demanda. Correção implementada no commit ffed0bf8d1dad9138957cda155ecc97961b531da; aguarda CI de empacotamento, abertura e reinício.
+- IMPLEMENTADA / NÃO VALIDADA NA CORRETORA: HUD independente IQ demo, saldo informado, ativo, período, padrões, direção experimental e expiração de dados; commit 1107b2dcb89251c7806514ca14d0173cfac88806. Parada geral invalida leitura IQ no commit ffed0bf8d1dad9138957cda155ecc97961b531da.
+- PENDENTE: autenticação IQ Option/Google em sessão autorizada, verificação da origem dos dados, OCR, treinamento, estratégias externas, revisão de dependências do instalador NSIS, PR #2 e release. Não confundir arquivo local com conexão autenticada. Nenhuma ordem real.
