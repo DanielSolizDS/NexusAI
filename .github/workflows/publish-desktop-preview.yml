@@ -38,6 +38,9 @@ jobs:
           gh run download "$BUILD_RUN" --name nexusai-installer-preview-unsigned --dir installer
           gh run download "$BUILD_RUN" --name nexusai-portable-preview-unsigned --dir portable
           (cd installer && sha256sum --check --strict SHA256-INSTALLER.txt)
+          if test -f portable/portable-output/SHA256SUMS.txt; then
+            mv portable/portable-output/SHA256SUMS.txt portable/portable-output/NexusAI-Portable-x64.zip portable/
+          fi
           (cd portable && sha256sum --check --strict SHA256SUMS.txt)
           test -s installer/NexusAI-Setup-x64.exe
           test -s portable/NexusAI-Portable-x64.zip
