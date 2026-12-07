@@ -1,6 +1,8 @@
 const {contextBridge,ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('nexus',{
   openBroker:id=>ipcRenderer.invoke('broker:open',id),
+  iqHudToggle:on=>ipcRenderer.invoke('iq:hud-toggle',on),
+  onIQHud:listener=>ipcRenderer.on('iq:hud-update',(_event,reading)=>listener(reading)),
   iqChoose:()=>ipcRenderer.invoke('iq:choose'),
   iqRead:()=>ipcRenderer.invoke('iq:read'),
   iqStop:()=>ipcRenderer.invoke('iq:stop'),

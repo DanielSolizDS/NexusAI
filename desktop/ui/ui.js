@@ -64,7 +64,8 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
     let iqGeneration=0,iqTimer=null;
     async function stopIQ(){iqGeneration++;clearTimeout(iqTimer);el('iqState').textContent='Desconectado';el('iqDetail').textContent='';await window.nexus.iqStop().catch(()=>{});}
     el('iqStop').onclick=stopIQ;
-    el('iqChoose').onclick=async()=>{await stopIQ();const token=iqGeneration;try{if(!await window.nexus.iqChoose()||token!==iqGeneration)return;}catch{return;}
+    el('iqHudEnabled').onchange=()=>window.nexus.iqHudToggle(el('iqHudEnabled').checked).catch(()=>{el('iqHudEnabled').checked=false;});
+    el('iqChoose').onclick=async()=>{await stopIQ();const token=iqGeneration;try{if(!await window.nexus.iqChoose()||token!==iqGeneration)return;await window.nexus.iqHudToggle(el('iqHudEnabled').checked);}catch{return;}
       const poll=async()=>{try{const a=await window.nexus.iqRead();if(token!==iqGeneration)return;el('iqState').textContent='DEMO · '+a.asset+' · '+(periods[a.period]||'D1')+' · '+new Date(a.observedAt).toLocaleTimeString('pt-BR');el('iqDetail').textContent='Saldo informado '+a.balance+' '+(a.currency||'(moeda não confirmada)')+' · '+a.signal+' · '+a.trend+' · '+(a.patterns||[]).join(', ')+' · Suporte '+a.support+' · Resistência '+a.resistance;}catch{if(token!==iqGeneration)return;el('iqState').textContent='AGUARDAR · leitura ausente, vencida ou inválida';el('iqDetail').textContent='';}if(token===iqGeneration)iqTimer=setTimeout(poll,2000);};poll();
     };
     window.addEventListener('pagehide',stopIQ);

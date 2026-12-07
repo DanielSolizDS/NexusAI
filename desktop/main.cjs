@@ -4,7 +4,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Feed, PAIRS, PERIODS } = require('./core/feed.cjs');
 const { Journal } = require('./core/journal.cjs');
-let panel, hud, journal, visualHud;
+let panel, hud, journal, visualHud, iqHud, iqExpiry;
+function closeIQHud(){clearTimeout(iqExpiry);if(alive(iqHud))iqHud.close();}
 const captureGate=new (require('./core/capture-gate.cjs').CaptureGate)();
 let layout={display:'panel',corner:'NE',scale:1};
 function positionHud() {
@@ -53,6 +54,7 @@ function create(name, options) {
 }
 function stop() {
   captureGate.clear();
+  closeIQHud();
   if(alive(visualHud))visualHud.close();
   simulate=false;
   if(journal)try{paper.cancel(journal.db,'Parado pelo usuário');}catch{storageError='Falha ao cancelar simulação';}
@@ -143,13 +145,13 @@ ipcMain.handle('vision:windows',async event=>{
   if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');
   captureGate.clear();
   const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:0,height:0},fetchWindowIcons:false});
-  return sources.filter(s=>/^window:\d+:\d+$/.test(s.id)&&s.name&&s.name!=='NexusAI Desktop'&&s.name!=='Nexus HUD').slice(0,100).map(s=>({id:s.id,name:s.name}));
+  return sources.filter(s=>/^window:\d+:\d+$/.test(s.id)&&s.name&&s.name!=='NexusAI Desktop'&&s.name!=='Nexus HUD'&&s.name!=='Nexus IQ Demo HUD').slice(0,100).map(s=>({id:s.id,name:s.name}));
 });
 ipcMain.handle('vision:arm',async(event,id,continuous=false)=>{
   if(!trusted(event,panel,'index.html')||typeof continuous!=='boolean'||typeof id!=='string'||!/^window:\d+:\d+$/.test(id))throw Error('Janela inválida');
   captureGate.clear();
   const sources=await desktopCapturer.getSources({types:['window'],thumbnailSize:{width:0,height:0},fetchWindowIcons:false});
-  const chosen=sources.find(s=>s.id===id&&s.name&&s.name!=='NexusAI Desktop'&&s.name!=='Nexus HUD');
+  const chosen=sources.find(s=>s.id===id&&s.name&&s.name!=='NexusAI Desktop'&&s.name!=='Nexus HUD'&&s.name!=='Nexus IQ Demo HUD');
   if(!chosen||!alive(panel))throw Error('Janela indisponível');
   const result=await dialog.showMessageBox(panel,{type:'warning',title:'Autorizar uma captura local',message:continuous?'Monitorar esta janela por até 10 minutos?':'Capturar uma imagem desta janela?',detail:chosen.name+'\nA janela inteira poderá ser lida em memória. Use apenas uma janela dedicada ao gráfico, sem senhas, saldo ou dados pessoais. Sem áudio, gravação em disco ou envio externo. A autorização para iniciar vence em 30 segundos. A sessão visual pode ser encerrada a qualquer momento.',buttons:['Cancelar','Autorizar'],defaultId:0,cancelId:0});
   if(result.response!==1||!alive(panel))return false;
@@ -173,24 +175,39 @@ ipcMain.handle('vision:hud',(event,reading)=>{
 });
 
 // Separate read-only IQ Option research panel. No order routing or journal mixing.
-let iqFile=null;
+let iqFile=null,iqVersion=0,iqHudEnabled=false;
+function resetIQ(){iqVersion++;iqFile=null;iqHudEnabled=false;closeIQHud();}
+function showIQHud(reading){
+ if(!iqHudEnabled)return;
+ if(!alive(iqHud)){
+  const a=screen.getDisplayMatching(panel.getBounds()).workArea;
+  iqHud=create('iq-hud.html',{x:a.x+a.width-340,y:a.y+12,width:328,height:280,frame:false,transparent:true,alwaysOnTop:true,focusable:false,skipTaskbar:true,resizable:false});
+  iqHud.setIgnoreMouseEvents(true);iqHud.on('closed',()=>{iqHud=null;});
+ }
+ const target=iqHud;
+ const send=()=>{if(alive(target)&&target===iqHud&&iqHudEnabled&&Date.now()-reading.observedAt<=20000)target.webContents.send('iq:hud-update',reading);};
+ if(target.webContents.isLoadingMainFrame())target.webContents.once('did-finish-load',send);else send();
+ clearTimeout(iqExpiry);iqExpiry=setTimeout(closeIQHud,Math.max(0,20000-(Date.now()-reading.observedAt)));
+}
+ipcMain.handle('iq:hud-toggle',(event,on)=>{if(!trusted(event,panel,'index.html')||typeof on!=='boolean')throw Error('Origem inválida');iqHudEnabled=on;if(!on)closeIQHud();});
 ipcMain.handle('iq:choose',async event=>{
  if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');
- iqFile=null;
+ resetIQ();const version=iqVersion;
  const r=await dialog.showOpenDialog(panel,{title:'Selecionar arquivo local de leitura IQ Option demo',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
- if(r.canceled||r.filePaths.length!==1)return false;
+ if(r.canceled||r.filePaths.length!==1||version!==iqVersion||!alive(panel))return false;
  iqFile=r.filePaths[0];return true;
 });
-ipcMain.handle('iq:stop',event=>{if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');iqFile=null;});
+ipcMain.handle('iq:stop',event=>{if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');resetIQ();});
 ipcMain.handle('iq:read',async event=>{
  if(!trusted(event,panel,'index.html')||!iqFile)throw Error('Leitura não autorizada');
- const chosen=iqFile,fs=require('node:fs/promises');
- const f=await fs.open(chosen,'r');
- try{const stat=await f.stat();if(!stat.isFile()||stat.size>128000)throw Error('Arquivo inválido');
+ const chosen=iqFile,version=iqVersion,fs=require('node:fs/promises');
+ let f;
+ try{f=await fs.open(chosen,'r');const stat=await f.stat();if(!stat.isFile()||stat.size>128000)throw Error('Arquivo inválido');
  const buf=Buffer.alloc(128001);const {bytesRead}=await f.read(buf,0,buf.length,0);
- if(bytesRead>128000||iqFile!==chosen)throw Error('Leitura cancelada');
- return require('./core/iq-snapshot.cjs').inspectSnapshot(JSON.parse(buf.subarray(0,bytesRead).toString('utf8')));
- }finally{await f.close();}
+ if(bytesRead>128000||iqFile!==chosen||version!==iqVersion)throw Error('Leitura cancelada');
+ const reading=require('./core/iq-snapshot.cjs').inspectSnapshot(JSON.parse(buf.subarray(0,bytesRead).toString('utf8')));
+ showIQHud(reading);return reading;
+ }catch(e){if(version===iqVersion)closeIQHud();throw e;}finally{if(f)await f.close();}
 });
 
 ipcMain.handle('broker:open',async(event,id)=>{if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');return require('./core/broker-launch.cjs').openBroker(id,url=>shell.openExternal(url));});

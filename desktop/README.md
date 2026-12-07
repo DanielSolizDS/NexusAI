@@ -40,3 +40,5 @@ Após revisão independente da biblioteca comunitária, use somente credenciais 
 
 ## Acesso à IQ Option existente
 Na seção Conexões, clique Abrir IQ Option. O endereço oficial fixo é aberto no navegador padrão; se a opção Google estiver disponível, autentique-se exclusivamente ali. O aplicativo não recebe senha, cookies ou tokens e não afirma que o login foi concluído. Depois de entrar, use Monitorar janela após entrar e autorize a captura de uma janela dedicada ao gráfico, sem dados pessoais. Não use captura durante o login. O Google restringe autenticação em WebViews; não há login embutido nem transferência de sessão. A CVM alerta contra captação de clientes brasileiros pela IQ Option: https://www.gov.br/cvm/pt-br/assuntos/noticias/2021/cvm-reforca-alerta-de-atuacao-irregular-da-iq-option-ltd. Não contorne restrições regionais e não faça depósitos para testar.
+
+O HUD IQ demo é independente do HUD Deriv. Ative a caixa no painel IQ e selecione o arquivo local. Exibe saldo informado, ativo, período, padrões e hipótese; fecha ao perder dados válidos ou parar. Não confirma login, origem do arquivo ou ordens reais.
