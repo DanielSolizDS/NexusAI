@@ -171,3 +171,24 @@ ipcMain.handle('vision:hud',(event,reading)=>{
  const send=()=>{if(alive(w))w.webContents.send('vision:update',reading);};
  if(w.webContents.isLoadingMainFrame())w.webContents.once('did-finish-load',send);else send();
 });
+
+// Separate read-only IQ Option research panel. No order routing or journal mixing.
+let iqFile=null;
+ipcMain.handle('iq:choose',async event=>{
+ if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');
+ iqFile=null;
+ const r=await dialog.showOpenDialog(panel,{title:'Selecionar arquivo local de leitura IQ Option demo',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
+ if(r.canceled||r.filePaths.length!==1)return false;
+ iqFile=r.filePaths[0];return true;
+});
+ipcMain.handle('iq:stop',event=>{if(!trusted(event,panel,'index.html'))throw Error('Origem inválida');iqFile=null;});
+ipcMain.handle('iq:read',async event=>{
+ if(!trusted(event,panel,'index.html')||!iqFile)throw Error('Leitura não autorizada');
+ const chosen=iqFile,fs=require('node:fs/promises');
+ const f=await fs.open(chosen,'r');
+ try{const stat=await f.stat();if(!stat.isFile()||stat.size>128000)throw Error('Arquivo inválido');
+ const buf=Buffer.alloc(128001);const {bytesRead}=await f.read(buf,0,buf.length,0);
+ if(bytesRead>128000||iqFile!==chosen)throw Error('Leitura cancelada');
+ return require('./core/iq-snapshot.cjs').inspectSnapshot(JSON.parse(buf.subarray(0,bytesRead).toString('utf8')));
+ }finally{await f.close();}
+});

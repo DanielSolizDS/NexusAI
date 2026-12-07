@@ -59,6 +59,13 @@ window.nexus.subscribe(paint);
 if(!panel)window.nexus.onSpeech(on=>document.body.classList.toggle('speaking',on));
 window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
   if (panel) {
+    let iqGeneration=0,iqTimer=null;
+    async function stopIQ(){iqGeneration++;clearTimeout(iqTimer);el('iqState').textContent='Desconectado';el('iqDetail').textContent='';await window.nexus.iqStop().catch(()=>{});}
+    el('iqStop').onclick=stopIQ;
+    el('iqChoose').onclick=async()=>{await stopIQ();const token=iqGeneration;try{if(!await window.nexus.iqChoose()||token!==iqGeneration)return;}catch{return;}
+      const poll=async()=>{try{const a=await window.nexus.iqRead();if(token!==iqGeneration)return;el('iqState').textContent='DEMO · '+a.asset+' · '+(periods[a.period]||'D1')+' · '+new Date(a.observedAt).toLocaleTimeString('pt-BR');el('iqDetail').textContent='Saldo informado '+a.balance+' '+(a.currency||'(moeda não confirmada)')+' · '+a.signal+' · '+a.trend+' · '+(a.patterns||[]).join(', ')+' · Suporte '+a.support+' · Resistência '+a.resistance;}catch{if(token!==iqGeneration)return;el('iqState').textContent='AGUARDAR · leitura ausente, vencida ou inválida';el('iqDetail').textContent='';}if(token===iqGeneration)iqTimer=setTimeout(poll,2000);};poll();
+    };
+    window.addEventListener('pagehide',stopIQ);
     for(const k of ['showLevels','showFib'])el(k).onchange=()=>{if(marketState)renderMarket(marketState);};
     el('armAlert').onclick=()=>{const p=el('alertPrice').valueAsNumber,a=marketState?.analysis;if(!running||marketState.status!=='Ao vivo'||!a||!Number.isFinite(p)||p<=0){el('alertStatus').textContent='Inicie uma sessão com dados atuais e informe preço positivo.';return;}alertRule={price:p,side:el('alertSide').value,pair:marketState.pair,period:marketState.period,epoch:a.epoch};el('alertStatus').textContent='Alerta ativo para '+alertRule.pair;};
     el('clearAlert').onclick=()=>{alertRule=null;el('alertStatus').textContent='Alerta cancelado.';};
