@@ -1,0 +1,136 @@
+name: Desktop foundation
+on:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop-foundation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm audit --audit-level=moderate
+      - run: npm ci --no-fund
+      - name: Validate JavaScript syntax
+        shell: pwsh
+        run: |
+          Get-ChildItem core,ui,scripts -Recurse -File -Include *.cjs,*.js | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          node --check main.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check preload.cjs
+      - run: npm run dist -- --publish never
+      - name: Verify clean install, launch, relaunch and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-Item dist/NexusAI-Setup-x64.exe
+          $dest = Join-Path $env:RUNNER_TEMP 'NexusAI-install-test'
+          $proc = Start-Process $setup.FullName -ArgumentList "/S", "/D=$dest" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer returned $($proc.ExitCode)" }
+          $appPath = Join-Path $dest 'NexusAI.exe'
+          if (!(Test-Path $appPath)) { throw "Installed executable missing" }
+          foreach ($run in 1..2) {
+            $app = Start-Process $appPath -ArgumentList '--force-renderer-accessibility' -PassThru
+            $ready = $false
+            foreach ($i in 1..60) {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw "Application exited during launch" }
+              if ($app.MainWindowTitle -eq 'NexusAI Desktop' -and $app.Responding) { $ready = $true; break }
+            }
+            if (!$ready) { throw "Main window failed to open" }
+            if ($run -eq 1) { & ./scripts/installed-ui.ps1 -ProcessId $app.Id }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw "Application failed to close" }
+          }
+          $uninstaller = Get-Item (Join-Path $dest 'Uninstall NexusAI.exe')
+          $remove = Start-Process $uninstaller.FullName -ArgumentList '/S' -PassThru -Wait
+          if ($remove.ExitCode -ne 0) { throw "Uninstaller returned $($remove.ExitCode)" }
+      - name: Package portable and compute hashes
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/win-unpacked/* -DestinationPath dist/NexusAI-Portable-x64.zip
+          Get-FileHash dist/NexusAI-Setup-x64.exe,dist/NexusAI-Portable-x64.zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexusai-alpha-windows-unsigned
+          path: |
+            desktop/dist/NexusAI-Setup-x64.exe
+            desktop/dist/NexusAI-Portable-x64.zip
+            desktop/dist/SHA256SUMS.txt
+          if-no-files-found: error
+  public-data:
+    strategy:
+      fail-fast: false
+      matrix:
+        period: [60, 300, 900, 3600]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node desktop/scripts/public-feed.cjs ${{ matrix.period }}
+
+  portable-windows:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Audit portable dependency tree before installation
+        working-directory: desktop/portable
+        run: npm audit --audit-level=moderate
+      - name: Install audited runtime
+        working-directory: desktop/portable
+        run: npm ci --no-fund
+      - name: Download pinned Electron binary using installed CLI
+        working-directory: desktop/portable
+        shell: pwsh
+        run: ./node_modules/.bin/install-electron.cmd
+      - name: Validate source syntax before packaging
+        shell: pwsh
+        run: |
+          Get-ChildItem core,ui,scripts -Recurse -File -Include *.cjs,*.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          node --check main.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check preload.cjs
+      - name: Build portable and smoke test
+        shell: pwsh
+        run: ./scripts/build-portable.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexusai-portable-preview-unsigned
+          path: |
+            desktop/portable-output/NexusAI-Portable-x64.zip
+            desktop/portable-output/SHA256SUMS.txt
+            desktop/portable/package-lock.json
+          if-no-files-found: error
+      - name: Build and validate Inno Setup installer from audited portable
+        shell: pwsh
+        run: ./scripts/build-installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexusai-installer-preview-unsigned
+          path: |
+            desktop/portable-output/NexusAI-Setup-x64.exe
+            desktop/portable-output/SHA256-INSTALLER.txt
+          if-no-files-found: error
