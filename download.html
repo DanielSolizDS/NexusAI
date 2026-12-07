@@ -31,23 +31,23 @@
       <h2>NexusAI Desktop portátil</h2>
       <p class="meta">Prévia 0.1.0 · Windows x64 · ZIP · dezembro de 2026</p>
       <p>Execute sem instalador. Inclui o aplicativo, arquivo de verificação SHA-256 e o runtime necessário. Prévia sem assinatura digital.</p>
-      <a class="btn" href="https://github.com/DanielSolizDS/NexusAI/actions/runs/47833989036/artifacts/16066157767">Baixar versão portátil ↓</a>
+      <a class="btn" href="https://github.com/DanielSolizDS/NexusAI/actions/runs/47844008852/artifacts/16070497631">Baixar versão portátil ↓</a>
       <p class="note">Download pelo GitHub Actions; pode exigir login no GitHub. Artefato temporário, com expiração em 07/03/2027.</p>
     </article>
     <article class="card">
-      <span class="badge pending">EM VALIDAÇÃO</span>
+      <span class="badge">✓ INSTALADOR VALIDADO EM CI</span>
       <h2>Instalador Windows</h2>
-      <p class="meta">Formato EXE · Windows x64</p>
-      <p>Instalador tradicional com assistente de instalação e desinstalação. Será disponibilizado após a auditoria de dependências e os testes completos.</p>
-      <span class="btn disabled" aria-disabled="true">Ainda indisponível</span>
-      <p class="note">O instalador permanece bloqueado por segurança. Nenhum arquivo não aprovado é oferecido.</p>
+      <p class="meta">Prévia 0.1.0 · Windows x64 · EXE</p>
+      <p>Instalador em português com assistente de instalação, atalhos e desinstalação. Testado no Windows com o runtime auditado. Prévia sem assinatura digital.</p>
+      <a class="btn" href="https://github.com/DanielSolizDS/NexusAI/actions/runs/47844008852/artifacts/16071151815">Baixar instalador Windows ↓</a>
+      <p class="note">Extraia o ZIP baixado, confira SHA256-INSTALLER.txt e execute NexusAI-Setup-x64.exe. Pode exigir login no GitHub. Artefato válido até 07/03/2027.</p>
     </article>
   </section>
   <section class="info" aria-label="Instruções">
     <article class="box"><h2>Como abrir a versão portátil</h2><ol><li>Baixe o artefato e extraia o ZIP externo.</li><li>Confira o SHA-256 do arquivo <code>NexusAI-Portable-x64.zip</code> com o valor de <code>SHA256SUMS.txt</code>.</li><li>Extraia todo o ZIP interno em uma pasta de sua escolha.</li><li>Abra <code>NexusAI.exe</code> dentro dessa pasta.</li></ol></article>
-    <article class="box"><h2>Compatibilidade e confiança</h2><ul><li>Windows de 64 bits, com suporte a Electron.</li><li>Conexão com a internet para dados públicos.</li><li>Não exige instalação separada de Node.js ou Python para a prévia portátil.</li><li>Confira a origem e o hash antes de executar; não desative proteções do Windows.</li></ul><p><a href="https://github.com/DanielSolizDS/NexusAI/actions/runs/47833989036">Consultar testes e artefatos ↗</a></p></article>
+    <article class="box"><h2>Compatibilidade e confiança</h2><ul><li>Windows de 64 bits, com suporte a Electron.</li><li>Conexão com a internet para dados públicos.</li><li>Não exige instalação separada de Node.js ou Python para a prévia portátil.</li><li>Confira a origem e o hash antes de executar; não desative proteções do Windows.</li></ul><p><a href="https://github.com/DanielSolizDS/NexusAI/actions/runs/47844008852">Consultar testes e artefatos ↗</a></p></article>
   </section>
-  <aside class="alert"><strong>Importante:</strong> Esta é uma prévia experimental. A plataforma não envia ordens reais, não garante resultados financeiros e não deve ser utilizada para depósitos ou negociação real. O instalador tradicional ainda não foi aprovado.</aside>
+  <aside class="alert"><strong>Importante:</strong> Esta é uma prévia experimental. A plataforma não envia ordens reais, não garante resultados financeiros e não deve ser utilizada para depósitos ou negociação real. O novo instalador Inno Setup foi validado em CI; a rota legada Electron Builder continua bloqueada pela auditoria.</aside>
   <footer><span>© NexusAI · Desktop Preview</span><a href="https://github.com/DanielSolizDS/NexusAI/blob/main/docs/NEXUSAI-IMPLEMENTATION-BACKLOG.md">Acompanhar desenvolvimento ↗</a></footer>
 </main>
 </body>
