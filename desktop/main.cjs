@@ -15,6 +15,7 @@ function positionHud() {
   hud.setBounds({width:w,height:h,x:layout.corner.endsWith('E')?a.x+a.width-w-12:a.x+12,y:layout.corner.startsWith('S')?a.y+a.height-h-12:a.y+12});
 }
 const paper = require('./core/paper.cjs');
+const {direction}=require('./core/direction.cjs');
 let simulate=false,limits=paper.riskSettings();
 let storageError = '';
 let state = {status:'Parado',analysis:null};
@@ -36,7 +37,7 @@ const feed = new Feed(update => {
       totals=paper.summary(journal.db);
     } catch { simulate=false; storageError='Falha no registro · simulação interrompida'; }
   }
-  state = {...update,storageError,totals,risk,simulate};
+  state = {...update,storageError,totals,risk,simulate,signal:direction(update.status==='Ao vivo' && !storageError ? update.analysis : null),source:'Deriv/public'};
   for (const w of [panel,hud]) if (alive(w)) w.webContents.send('session:update',state);
 });
 function create(name, options) {
@@ -54,6 +55,7 @@ function stop() {
   captureGate.clear();
   if(alive(visualHud))visualHud.close();
   simulate=false;
+  if(journal)try{paper.cancel(journal.db,'Parado pelo usuário');}catch{storageError='Falha ao cancelar simulação';}
   scanner.stop();
   feed.stop();
   if (alive(hud)) hud.close();
@@ -79,7 +81,7 @@ ipcMain.handle('session:set',(event, selection)=>{
     positionHud();
     hud.on('closed',()=>{hud=null;scanner.stop();feed.stop();});
   }
-  if (journal) { try { journal.saveSelection(selection.pair,selection.period); } catch { storageError='Falha ao salvar preferências'; } }
+  if (journal) { try { paper.cancel(journal.db,'Mudança de sessão'); journal.saveSelection(selection.pair,selection.period); } catch { storageError='Falha ao salvar preferências'; } }
   simulate=selection.simulate===true && Boolean(journal) && !storageError;
   if(selection.scan===true) scanner.start(selection.pair,selection.period,selection.scanAll===true); else scanner.stop();
   feed.start(selection.pair,selection.period);

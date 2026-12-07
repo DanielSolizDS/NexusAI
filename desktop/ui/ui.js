@@ -34,7 +34,10 @@ function paint(update) {
   }
   const label = pair ? pair.slice(0,3)+'/'+pair.slice(3)+' · '+periods[period] : '';
   el('status').textContent=[status,risk,storageError].filter(Boolean).join(' · ');
-  el('paper').textContent=totals?(update.simulate?'Simulação local ativa':'Simulação local desativada')+' · '+totals.wins+' WIN · '+totals.losses+' LOSS'+(panel?' · '+totals.balance.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):''):'';
+  const signal=update.signal||'WAIT';
+  const labelSignal=signal==='CALL'?'CALL · hipótese de alta':signal==='PUT'?'PUT · hipótese de baixa':'AGUARDAR';
+  if(el('direction'))el('direction').textContent=labelSignal+' · Deriv pública';
+  el('paper').textContent=totals?(update.simulate?'Simulação local ativa':'Simulação local desativada')+' · '+totals.wins+' WIN · '+totals.losses+' LOSS'+' · saldo virtual '+totals.balance.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' · resultado '+(totals.net/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'';
   document.body.classList.toggle('offline',status!=='Ao vivo');
   if (!panel) el('selection').textContent=label || 'NexusAI';
   const message = analysis ? 'Tendência '+analysis.trend+' · '+(analysis.patterns?.join(', ') || analysis.pattern) : '';
@@ -49,7 +52,7 @@ function paint(update) {
     el('rating').textContent=analysis?.confluence ? 'Confluência experimental · '+analysis.confluence.state+(analysis.confluence.score===null?'':' · '+analysis.confluence.score+'/100') : '';
     el('stamp').textContent=analysis ? label+' · fechamento '+new Date((analysis.epoch+period)*1000).toLocaleString('pt-BR') : '';
     if (status === 'Parado') {window.speechSynthesis?.cancel();lastSpeech='';}
-    else narrate(analysis ? message+'. Suporte '+analysis.support+'. Resistência '+analysis.resistance+'. '+(analysis.confluence?.state||'') : status);
+    else narrate(analysis ? labelSignal+'. '+message+'. '+(totals?'Saldo virtual '+totals.balance+' reais. '+totals.wins+' ganhos, '+totals.losses+' perdas. Resultado líquido '+(totals.net/100)+' reais.':'')+(risk?' '+risk:'') : status);
   }
 }
 window.nexus.subscribe(paint);
@@ -235,7 +238,7 @@ window.nexus.read().then(({state,pairs,periods:values,displays,selection})=>{
     async function set(active) {
       el('start').disabled=el('stop').disabled=true;
       try {
-        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').checked,scan:el('scan').checked,scanAll:el('scanAll').checked,risk:readRisk()} : null);
+        await window.nexus.set(active ? {pair:el('pair').value,period:Number(el('period').value),simulate:el('simulate').value==='auto',scan:el('scan').checked,scanAll:el('scanAll').checked,risk:readRisk()} : null);
         running=active;if(!active){endCapture('Sessão encerrada; captura visual parada.');alertRule=null;el('alertStatus').textContent='Alerta encerrado com a sessão.';}
       } catch (e) {el('status').textContent='Falha ao controlar a sessão: '+(e.message||'verifique os limites');}
       el('scannerPanel').hidden=!(running && el('scan').checked);
