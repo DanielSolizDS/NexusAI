@@ -44,9 +44,9 @@ function onBar(db,pair,period,a,settings=defaults) {
     for(const row of settled.slice().reverse()){cumulative+=row.pnl;peak=Math.max(peak,cumulative);}
     // Count consecutive losses across ties; a win resets the streak.
     let streak=0;for(const row of settled){if(row.result==='WIN')break;if(row.result==='LOSS')streak++;}
-    const reason=dayRows.length>=limits.maxTrades?'Limite diário de operações':daily-STAKE < -limits.dailyStop?'Limite diário de perda':
-      daily>=limits.dailyTarget?'Meta diária':BANK+total<STAKE?'Saldo insuficiente':
+    const reason=dayRows.length>=limits.maxTrades?'Limite diário de operações':
       streak>=limits.maxStreak?(limits.maxStreak===3?'Três perdas consecutivas':'Limite de perdas consecutivas'):
+      daily-STAKE < -limits.dailyStop?'Limite diário de perda':daily>=limits.dailyTarget?'Meta diária':BANK+total<STAKE?'Saldo insuficiente':
       peak-daily+STAKE>limits.maxDrawdown?'Limite de drawdown diário':
       dayRows.length && a.epoch+period-(dayRows[0].epoch+dayRows[0].period)<limits.minBars*period?'Intervalo entre simulações':'';
     const signal=direction(a);
