@@ -10,6 +10,12 @@ Não pede senha, não envia ordens e não manda imagens para nenhum servidor.
 3. Abra o NexusAI. Se houver uma única corretora reconhecida, ele conecta sozinho; senão, clique no robô e escolha a janela.
 4. No painel, deixe **ativo, tempo e payout iguais aos da corretora**. Eles ainda não são lidos automaticamente.
 
+## Sinal forte
+
+Em moedas, nos tempos M1, M5 e M15, o modo **Só sinais fortes** decide uma vez, quando a vela fecha, e mostra
+**COMPRA FORTE** ou **VENDA FORTE** só nos casos mais claros. Deixe 65 velas ou mais na tela.
+Regra, números por tempo gráfico e limites do teste: [`../robo/README.md`](../robo/README.md#sinal-forte-moedas).
+
 ## Horários
 
 O relógio do robô segue a regra de compra da IQ Option: mostra quanto falta para a compra fechar e o horário
@@ -48,7 +54,7 @@ janela da corretora → captura → área do gráfico → velas → controle de 
 
 ### Quando o robô não dá sinal (de propósito)
 
-Sem janela · leitura ruim (menos de 30 velas, espaçamento irregular) · gráfico parado há 30 s ·
+Sem janela · leitura ruim (menos de 30 velas, ou 60 no sinal forte; espaçamento irregular) · gráfico parado há 30 s ·
 tempo gráfico diferente do escolhido · vela que não vira no horário · limite de perdas atingido.
 
 ## Desenvolver
@@ -65,5 +71,5 @@ O GitHub Actions `NexusAI Robo Desktop` faz isso e publica a versão quando o c�
 ## Limites
 
 - Testado com um gráfico de teste, não com a tela real de cada corretora.
-- O acerto medido em dados reais ficou em torno de 50–54%, sem vantagem comprovada sobre o payout.
+- O sinal forte acertou em média 52,7% (M1), 56,8% (M5) e 54,9% (M15) em preços antigos de teste. Não é garantia de lucro.
 - A CVM determinou a suspensão da oferta da IQ Option e da Deriv no Brasil. Verifique a situação da corretora antes de usar.

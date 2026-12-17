@@ -154,4 +154,9 @@ for (const [tf, sec] of Object.entries(TF)) {
     Object.entries(markets).map(([k, s]) => `${k} ${(100 * s.rate).toFixed(2)}% (n=${s.n})`).join(' | '));
   console.log('  padrões:', r.patterns.slice(0, 6).map(p => `${p.name} ${(100 * p.rate).toFixed(1)}% n=${p.n}`).join('; '));
 }
+// O sinal forte vem de strong-train.py: não apagar ao refazer as estatísticas gerais.
+if (fs.existsSync(out)) {
+  const before = JSON.parse(fs.readFileSync(out, 'utf8')).timeframes || {};
+  for (const [tf, v] of Object.entries(result.timeframes)) if (before[tf]?.strong) v.strong = before[tf].strong;
+}
 fs.writeFileSync(out, JSON.stringify(result));

@@ -59,15 +59,16 @@
       <button id="goConnect" class="primary">Conectar a corretora</button>
 
       <div class="row3">
-        <label>Ativo<input id="asset" list="assets" maxlength="40"></label>
+        <label>Ativo<select id="asset">
+          <optgroup label="Moedas testadas"><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>AUD/USD</option><option>USD/CAD</option><option>USD/CHF</option><option>NZD/USD</option><option>EUR/JPY</option><option>EUR/GBP</option></optgroup>
+          <optgroup label="Outras moedas (sem teste)"><option>GBP/JPY</option><option>AUD/JPY</option><option>EUR/AUD</option><option>EUR/CAD</option><option>EUR/CHF</option><option>AUD/CAD</option><option>GBP/CHF</option><option>CAD/JPY</option><option>CHF/JPY</option><option>USD/BRL</option><option>EUR/BRL</option><option>USD/MXN</option></optgroup>
+          <optgroup label="OTC (sem teste)"><option>EUR/USD (OTC)</option><option>GBP/USD (OTC)</option><option>USD/JPY (OTC)</option><option>AUD/CAD (OTC)</option><option>USD/BRL (OTC)</option></optgroup>
+          <optgroup label="Outros"><option>BTC/USD</option><option>ETH/USD</option><option>Ouro</option></optgroup>
+        </select></label>
         <label>Tempo<select id="tf"><option>M1</option><option>M5</option><option>M15</option><option>H1</option></select></label>
         <label>Payout %<input id="payout" type="number" min="1" max="500"></label>
       </div>
-      <datalist id="assets">
-        <option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>AUD/USD</option><option>EUR/USD (OTC)</option>
-        <option>BTC/USD</option><option>ETH/USD</option><option>Ouro</option>
-      </datalist>
-      <p class="hint">Use o mesmo ativo, tempo e payout que estão na corretora.</p>
+      <p class="hint">Escolha o mesmo par, tempo e payout que estão abertos na corretora. O robô analisa o gráfico que está na tela.</p>
 
       <div class="score box"><span class="up">WIN <b data-win>0</b></span><span class="down">LOSS <b data-loss>0</b></span><span>Acerto hoje <b id="rate">–</b></span></div>
 

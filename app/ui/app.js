@@ -52,6 +52,8 @@ function robot(host) {
 /* ---------- preferências ---------- */
 const INPUTS = ['asset', 'tf', 'payout', 'mode', 'robotName', 'theme', 'opacity', 'sound', 'voice', 'maxStreak', 'maxDay', 'offset', 'autoConnect', 'buyLead', 'aiImage'];
 function paintSettings() {
+  const asset = $('asset');
+  if (![...asset.options].some(o => o.value === settings.asset)) asset.add(new Option(settings.asset));
   for (const id of INPUTS) {
     const el = $(id);
     if (el.type === 'checkbox') el.checked = settings[id]; else if (document.activeElement !== el) el.value = settings[id];
@@ -329,7 +331,8 @@ function snapshot() {
   return {
     view: lastView, candles: lastView?.analysis ? lastCandles : [], voteNames: Object.fromEntries(Object.entries(E.VOTE_INFO).map(([k, [name]]) => [k, name])),
     settings: demo ? { ...settings, asset: 'demonstração (preços inventados)' } : settings,
-    measured: s ? (settings.mode === 'sempre' ? s.all : s.test)?.rate : null, now: Date.now() / 1000 + (demo ? 0 : settings.offset)
+    measured: strongModel() ? E.strongRate(strongModel(), settings.asset).rate : s ? (settings.mode === 'sempre' ? s.all : s.test)?.rate : null,
+    now: Date.now() / 1000 + (demo ? 0 : settings.offset)
   };
 }
 function speak(text) {
@@ -337,6 +340,9 @@ function speak(text) {
   const say = new SpeechSynthesisUtterance(text.replace(/[*#_]/g, '').slice(0, 700));
   say.lang = 'pt-BR'; speechSynthesis.cancel(); speechSynthesis.speak(say);
 }
+
+/* Sinal forte: moedas, em M1, M5 e M15, no modo "Só sinais fortes". */
+const strongModel = () => (!demo && settings.mode === 'forte' && E.isCurrency(settings.asset) ? STATS?.timeframes?.[settings.tf]?.strong || null : null);
 
 function tick() {
   const started = performance.now();
@@ -355,8 +361,9 @@ function tick() {
     }
   }
   const model = demo ? null : STATS?.timeframes?.[settings.tf]?.model || null;
+  const strong = strongModel();
   const { view, events: made } = pipeline.step({
-    read: frame, now: Date.now() / 1000 + (demo ? 0 : settings.offset), settings, model,
+    read: frame, now: Date.now() / 1000 + (demo ? 0 : settings.offset), settings, model, strong,
     state: journalState(), source: demo ? 'demo' : 'captura', demoPeriod: demo?.seconds
   });
   record(made);
@@ -400,7 +407,7 @@ function render(v) {
   $('rate').textContent = stats.rate === null ? '–' : pct(stats.rate);
   const status = $('status');
   const [label, cls] = demo ? ['demonstração', 'bad'] : !source ? ['sem janela', ''] :
-    v.phase === 'sinal' || v.phase === 'previa' || v.phase === 'lendo' || v.phase === 'pausa' ? ['conectado', 'on'] : ['atenção', 'bad'];
+    v.phase === 'sinal' || v.phase === 'espera' || v.phase === 'lendo' || v.phase === 'pausa' ? ['conectado', 'on'] : ['atenção', 'bad'];
   status.textContent = label; status.className = 'pill ' + cls;
 
   const a = v.analysis;
@@ -415,10 +422,13 @@ function render(v) {
     }));
   } else { $('summary').textContent = 'Sem velas ainda.'; $('votes').replaceChildren(); }
 
+  const need = `Para empatar com payout ${settings.payout}%: ${pct(1 / (1 + settings.payout / 100))}.`;
+  const strong = strongModel();
   const s = STATS?.timeframes?.[settings.tf];
   const measured = s && (settings.mode === 'sempre' ? s.all : s.test);
-  $('measured').textContent = demo ? 'Demonstração: não mede acerto.' : measured ?
-    `Acerto medido em teste para ${settings.tf}: ${pct(measured.rate)} (não são os preços da sua corretora). Para empatar com payout ${settings.payout}%: ${pct(1 / (1 + settings.payout / 100))}.` : '';
+  $('measured').textContent = demo ? 'Demonstração: não mede acerto.' : strong ?
+    `Sinal forte em ${settings.tf}: ${pct(E.strongRate(strong, settings.asset).rate)} de acerto em teste, cerca de ${strong.perDay < 1 ? 1 : Math.round(strong.perDay)} por dia em cada par (não são os preços da sua corretora). ${need}` : measured ?
+    `Acerto medido em teste para ${settings.tf}: ${pct(measured.rate)} (não são os preços da sua corretora). ${need}` : '';
 }
 
 function renderHistory() {

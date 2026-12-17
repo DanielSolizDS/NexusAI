@@ -72,8 +72,12 @@ body.pip{padding:6px}body.pip #panel{width:100%}
     <div class="row" style="margin-top:12px">
       <label>Sinais<select id="mode"><option value="forte">Só os mais fortes (recomendado)</option><option value="sempre">CALL ou PUT em toda vela</option></select></label>
       <label>Tempo gráfico<select id="tf"><option value="M1">M1</option><option value="M5">M5</option><option value="M15">M15</option><option value="H1">H1</option></select></label>
-      <label>Ativo<input id="asset" list="assets" value="EUR/USD" autocomplete="off"></label>
-      <datalist id="assets"><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>USD/NOK</option><option>ETH/USD</option><option>BTC/USD</option><option>EUR/USD (OTC)</option></datalist>
+      <label>Ativo<select id="asset">
+        <optgroup label="Moedas testadas"><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>AUD/USD</option><option>USD/CAD</option><option>USD/CHF</option><option>NZD/USD</option><option>EUR/JPY</option><option>EUR/GBP</option></optgroup>
+        <optgroup label="Outras moedas (sem teste)"><option>GBP/JPY</option><option>AUD/JPY</option><option>EUR/AUD</option><option>EUR/CAD</option><option>EUR/CHF</option><option>AUD/CAD</option><option>GBP/CHF</option><option>CAD/JPY</option><option>CHF/JPY</option><option>USD/BRL</option><option>EUR/BRL</option><option>USD/MXN</option><option>USD/NOK</option></optgroup>
+        <optgroup label="OTC (sem teste)"><option>EUR/USD (OTC)</option><option>GBP/USD (OTC)</option><option>USD/JPY (OTC)</option><option>AUD/CAD (OTC)</option><option>USD/BRL (OTC)</option></optgroup>
+        <optgroup label="Outros"><option>BTC/USD</option><option>ETH/USD</option><option>Ouro</option></optgroup>
+      </select></label>
       <label>Payout %<input id="payout" type="number" min="1" max="200" value="80"></label>
       <label>Parar após perdas seguidas<input id="maxStreak" type="number" min="1" max="20" value="3"></label>
       <label>Máx. de perdas no dia<input id="maxDay" type="number" min="1" max="100" value="5"></label>

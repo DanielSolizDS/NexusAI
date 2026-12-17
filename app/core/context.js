@@ -9,7 +9,7 @@ const RULES = [
   'Os tamanhos das velas são relativos, não são preço.',
   'Nunca prometa lucro nem acerto e nunca diga quanto investir.',
   'Se perguntarem se devem entrar: diga o que o gráfico mostra, o sinal calculado e o risco, e que a decisão é da pessoa.',
-  'O acerto medido em testes fica perto de 50%, abaixo do necessário para lucrar com o payout. Recomende conta de demonstração.'
+  'O acerto medido em testes fica entre 50% e 57%, perto do mínimo para empatar com o payout. Recomende conta de demonstração.'
 ].join('\n');
 
 const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };

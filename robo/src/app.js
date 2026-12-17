@@ -118,8 +118,12 @@ function beep(side) {
 }
 const model = () => (demo ? null : STATS?.timeframes?.[el.tf.value]?.model || null);
 const always = () => el.mode.value === 'sempre';
+/* Sinal forte: moedas, em M1, M5 e M15, no modo "Só os mais fortes". */
+const strongModel = () => (!demo && !always() && E.isCurrency(el.asset.value) ? STATS?.timeframes?.[el.tf.value]?.strong || null : null);
 /* No modo "sempre", AGUARDAR vira o lado mais provável. */
 function decide(candles) {
+  const strong = strongModel();
+  if (strong) return E.decideStrong(candles, strong);
   const d = E.decide(E.analyze(candles), model());
   return always() && d.side === 'AGUARDAR' ? { side: d.p >= 0.5 ? 'CALL' : 'PUT', p: d.p } : d;
 }
@@ -133,7 +137,7 @@ function newCandle(candles, id) {
     open.result = !c ? 'EMPATE' : (c > 0) === (open.side === 'CALL') ? 'WIN' : 'LOSS';
   }
   const d = decide(closed);
-  signal = { id, side: d.side, p: d.p, entryUntil: id * seconds() + (demo ? 4 : WINDOW[el.tf.value]) };
+  signal = { id, side: d.side, p: d.p, reason: d.reason || '', strong: !!strongModel(), entryUntil: id * seconds() + (demo ? 4 : WINDOW[el.tf.value]) };
   if (d.side !== 'AGUARDAR' && !limits()) {
     history.push({ id, tf: el.tf.value, asset: el.asset.value, side: d.side, at: Date.now(), demo: !!demo });
     history = history.slice(-500);
@@ -170,22 +174,31 @@ function tick() {
   }
   last = cur;
   const status = `${r.candles.length} velas lidas`;
-  const preview = decide(cur.candles);
   renderAnalysis(cur.candles);
 
   const stop = limits();
   el.resume.hidden = !stop || stop.day;
   if (stop) return show('AGUARDAR', 'PAUSA DE PROTEÇÃO', stop.text, status);
 
-  if (signal && signal.id === cur.id && t <= signal.entryUntil) {
-    const lean = signal.side === 'AGUARDAR' ? `Sem vantagem nesta vela. Inclinação fraca: ${signal.p >= 0.5 ? 'CALL' : 'PUT'}.`
-      : `Entrada na vela que abriu agora. Estimativa: ${pct(signal.side === 'CALL' ? signal.p : 1 - signal.p)}. Vale por ${Math.ceil(signal.entryUntil - t)}s.`;
-    return show(signal.side, 'VELA ATUAL', lean, status);
+  const strong = strongModel();
+  if (strong && cur.candles.length - 1 < E.STRONG_CANDLES) {
+    return show('AGUARDAR', 'POUCAS VELAS NA TELA', `Preciso de ${E.STRONG_CANDLES} velas fechadas para o sinal forte. Diminua o zoom do gráfico.`, status);
   }
-  const p = preview.side === 'PUT' ? 1 - preview.p : preview.p;
-  const lean = preview.side === 'AGUARDAR' ? `Inclinação fraca: ${preview.p >= 0.5 ? 'CALL' : 'PUT'}. Espere a vela fechar.`
-    : `Prévia (pode mudar até fechar). Estimativa: ${pct(p)}.`;
-  show(preview.side, 'PRÉVIA DA PRÓXIMA VELA', lean, status);
+  /* A decisão sai uma vez, quando a vela vira. Enquanto a vela se forma não há CALL nem PUT provisório. */
+  if (signal && signal.id === cur.id) {
+    if (signal.side === 'AGUARDAR') {
+      return show('AGUARDAR', 'SEM SINAL NESTA VELA', signal.reason || (signal.strong ? 'Nenhum sinal forte. Espere a próxima.' : 'Espere a próxima.'), status);
+    }
+    if (t > signal.entryUntil) return show('AGUARDAR', 'ENTRADA ENCERRADA', `O sinal foi ${signal.side}. Não entre mais.`, status);
+    const left = Math.ceil(signal.entryUntil - t);
+    if (signal.strong) {
+      const m = E.strongRate(strong || STATS.timeframes[el.tf.value].strong, el.asset.value);
+      return show(signal.side, `${signal.side === 'CALL' ? 'COMPRA' : 'VENDA'} FORTE`,
+        `Entre agora, vale por ${left}s. Em testes, sinais assim acertaram ${pct(m.rate)}${m.tested ? '' : ' (este par não foi testado)'}. Não é garantia.`, status);
+    }
+    return show(signal.side, 'VELA ATUAL', `Entrada na vela que abriu agora. Estimativa: ${pct(signal.side === 'CALL' ? signal.p : 1 - signal.p)}. Vale por ${left}s.`, status);
+  }
+  show('AGUARDAR', 'AGUARDE A VELA FECHAR', 'Aviso só quando a vela fechar.', status);
 }
 
 /* ---------- telas ---------- */
@@ -199,7 +212,8 @@ function show(side, title, detail, status) {
 }
 function renderRate() {
   const s = STATS?.timeframes?.[el.tf.value];
-  const measured = s && (always() ? s.all : s.test);
+  const strong = strongModel();
+  const measured = strong ? { rate: E.strongRate(strong, el.asset.value).rate } : s && (always() ? s.all : s.test);
   el.pRate.textContent = demo ? 'Demonstração: não mede acerto.'
     : measured ? `Acerto medido ${el.tf.value}: ${pct(measured.rate)} · para empatar: ${pct(breakEven())}` : '';
 }
@@ -231,16 +245,20 @@ function renderLog() {
 function renderStats() {
   if (!STATS) return;
   const tfs = Object.entries(STATS.timeframes);
-  const rates = tfs.flatMap(([, s]) => [s.test.rate, s.all.rate]);
+  const rates = tfs.flatMap(([, s]) => [s.test.rate, s.all.rate, ...(s.strong ? [s.strong.test.rate] : [])]);
   el.range.textContent = `${pct(Math.min(...rates))} e ${pct(Math.max(...rates))}`;
   el.dataInfo.textContent = 'Teste em velas que o modelo não viu no treino. Dados: ' +
     STATS.data.filter(d => d.tf === 'M1').map(d => `${d.name} de ${d.from} a ${d.to}`).join('; ') + '. Não são os preços da IQ Option.';
   const need = breakEven();
-  el.stats.replaceChildren(...tfs.map(([tf, s]) => {
-    const [lo, hi] = s.test.ci;
-    const verdict = lo > need ? 'Acima do empate no teste' : s.test.rate > need ? 'Sem prova de vantagem' : 'Perde no longo prazo';
-    return row([tf, pct(s.test.rate), `${pct(lo)} a ${pct(hi)}`, s.test.n.toLocaleString('pt-BR'), pct(s.test.coverage), pct(s.all.rate), verdict],
-      [null, null, null, null, null, null, lo > need ? 'up' : s.test.rate > need ? 'wait' : 'down']);
+  const lines = tfs.flatMap(([tf, s]) => [
+    ...(s.strong ? [[`${tf} · sinal forte (moedas)`, s.strong.test, s.strong.coverage, null]] : []),
+    [s.strong ? `${tf} · método geral` : tf, s.test, s.test.coverage, s.all.rate]
+  ]);
+  el.stats.replaceChildren(...lines.map(([name, test, coverage, all]) => {
+    const [lo, hi] = test.ci;
+    const verdict = lo > need ? 'Acima do empate no teste' : test.rate > need ? 'Sem prova de vantagem' : 'Perde no longo prazo';
+    return row([name, pct(test.rate), `${pct(lo)} a ${pct(hi)}`, test.n.toLocaleString('pt-BR'), pct(coverage), all == null ? '—' : pct(all), verdict],
+      [null, null, null, null, null, null, lo > need ? 'up' : test.rate > need ? 'wait' : 'down']);
   }));
   el.patterns.replaceChildren(...tfs.flatMap(([tf, s]) => s.patterns.map(p =>
     row([tf, p.name, pct(p.rate), `${pct(p.ci[0])} a ${pct(p.ci[1])}`, p.n.toLocaleString('pt-BR')]))));
@@ -319,7 +337,7 @@ el.float.onclick = () => { wake(); float(); };
 el.calibrate.onclick = () => { picking = []; hint('Clique no corpo de uma vela de ALTA na imagem abaixo.'); };
 el.resume.onclick = () => { resumedAt = Date.now(); save('nexus-robo-resumed', resumedAt); };
 el.tf.onchange = () => { last = null; signal = null; };
-el.asset.onchange = () => { last = null; signal = null; };
+el.asset.onchange = () => { last = null; signal = null; renderRate(); };
 el.payout.oninput = () => { renderStats(); renderRate(); };
 el.mode.onchange = () => { signal = null; renderRate(); };
 el.clear.onclick = () => { if (confirm('Apagar todo o histórico de sinais?')) { history = []; save('nexus-robo-history', history); renderLog(); } };

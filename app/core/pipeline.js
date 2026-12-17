@@ -17,6 +17,7 @@ function buyWindow(now, period, lead) {
 }
 const hhmm = t => new Date(t * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
+
 function createPipeline({ engine, vision, journal }) {
   let last, signal, turns, missed, offTurnAt, sig, sigSince, view;
 
@@ -38,7 +39,7 @@ function createPipeline({ engine, vision, journal }) {
   }
 
   /*
-   input: { read, now (s), settings, model, state (diário reduzido), source: 'captura'|'demo', demoPeriod }
+   input: { read, now (s), settings, model, strong, state (diário reduzido), source: 'captura'|'demo', demoPeriod }
    saída: { view, events }
   */
   function step(input) {
@@ -112,10 +113,13 @@ function createPipeline({ engine, vision, journal }) {
 
     const model = demo ? null : input.model;
     const always = settings.mode === 'sempre';
+    const strong = !demo && !always ? input.strong || null : null;
     const decide = closed => {
+      if (strong) return engine.decideStrong(closed, strong);
       const d = engine.decide(engine.analyze(closed), model);
       return always && d.side === 'AGUARDAR' ? { side: d.p >= 0.5 ? 'CALL' : 'PUT', p: d.p } : d;
     };
+    /* A decisão sai uma única vez, quando a vela vira, só com velas fechadas. Depois não muda. */
     if (turned) {
       const closed = candles.slice(0, -1);
       const prev = state.signals.find(x => !x.result && x.candle === cur.id - 1 && x.tf === settings.tf);
@@ -125,7 +129,7 @@ function createPipeline({ engine, vision, journal }) {
         events.push({ v: journal.VERSION, type: 'outcome', ref: prev.id, ts: ms, result });
       }
       const d = decide(closed);
-      signal = { candle: cur.id, side: d.side, p: d.p, until: cur.id * s + (demo ? 4 : ENTRY[settings.tf]) };
+      signal = { candle: cur.id, side: d.side, p: d.p, reason: d.reason || '', until: cur.id * s + (demo ? 4 : ENTRY[settings.tf]) };
       if (d.side !== 'AGUARDAR' && !journal.limits(withOutcomes(state, events), settings, ms)) {
         events.push({
           v: journal.VERSION, type: 'signal', id: `${settings.tf}-${cur.id}-${ms.toString(36)}`, ts: ms,
@@ -140,28 +144,38 @@ function createPipeline({ engine, vision, journal }) {
     const stop = journal.limits(withOutcomes(state, events), settings, ms);
     if (stop) return out('pausa', 'AGUARDAR', 'PAUSA DE PROTEÇÃO', stop.text, { ...extra, stop });
 
+    if (strong && candles.length - 1 < engine.STRONG_CANDLES) {
+      return out('espera', 'AGUARDAR', 'POUCAS VELAS NA TELA',
+        `Preciso de ${engine.STRONG_CANDLES} velas fechadas para o sinal forte. Diminua o zoom do gráfico.`, extra);
+    }
+
     const estimate = (side, p) => {
-      const value = side === 'PUT' ? 1 - p : p;
       const need = 1 / (1 + settings.payout / 100);
+      if (strong) { const m = engine.strongRate(strong, settings.asset); return { estimate: m.rate, tested: m.tested, need, below: m.rate < need }; }
+      const value = side === 'PUT' ? 1 - p : p;
       return { estimate: value, need, below: value < need };
     };
 
-    if (signal && signal.candle === cur.id && now <= signal.until) {
+    if (signal && signal.candle === cur.id) {
+      const expiry = hhmm((cur.id + 1) * s);
       if (signal.side === 'AGUARDAR') {
-        return out('sinal', 'AGUARDAR', `SEM ENTRADA PARA ${hhmm((cur.id + 1) * s)}`,
-          `Inclinação fraca: ${signal.p >= 0.5 ? 'CALL' : 'PUT'}.`, extra);
+        return out('sinal', 'AGUARDAR', `SEM SINAL PARA ${expiry}`,
+          signal.reason || (strong ? 'Nenhum sinal forte nesta vela. Espere a próxima.' : 'Sem sinal nesta vela. Espere a próxima.'), extra);
+      }
+      if (now > signal.until) {
+        return out('sinal', 'AGUARDAR', 'ENTRADA ENCERRADA',
+          `O sinal foi ${signal.side} para ${expiry}. Não entre mais.`, extra);
       }
       const e = estimate(signal.side, signal.p);
-      return out('sinal', signal.side, `ENTRE AGORA · EXPIRA ${hhmm((cur.id + 1) * s)}`,
-        `Estimativa ${pct(e.estimate)} · vale por ${Math.ceil(signal.until - now)} s`, { ...extra, ...e, fresh: turned });
+      const title = strong ? `${signal.side === 'CALL' ? 'COMPRA' : 'VENDA'} FORTE · EXPIRA ${expiry}` : `ENTRE AGORA · EXPIRA ${expiry}`;
+      const detail = strong
+        ? `Entre agora, vale por ${Math.ceil(signal.until - now)} s. Em testes, sinais assim acertaram ${pct(e.estimate)}${e.tested ? '' : ' (este par não foi testado)'}. Não é garantia.`
+        : `Estimativa ${pct(e.estimate)} · vale por ${Math.ceil(signal.until - now)} s`;
+      return out('sinal', signal.side, title, detail, { ...extra, ...e, fresh: turned });
     }
-    const d = decide(candles);
-    if (d.side === 'AGUARDAR') {
-      return out('previa', 'AGUARDAR', `PRÉVIA · VELA DAS ${hhmm((cur.id + 1) * s)}`,
-        `Inclinação fraca: ${d.p >= 0.5 ? 'CALL' : 'PUT'}. Espere a vela fechar.`, extra);
-    }
-    const e = estimate(d.side, d.p);
-    return out('previa', d.side, `PRÉVIA · VELA DAS ${hhmm((cur.id + 1) * s)}`, `Pode mudar até fechar · estimativa ${pct(e.estimate)}`, { ...extra, ...e });
+    // Vela em formação: nada de CALL ou PUT provisório, que ficava trocando.
+    return out('espera', 'AGUARDAR', `AGUARDE A VELA FECHAR · ${hhmm((cur.id + 1) * s)}`,
+      strong ? 'Aviso só quando a vela fechar, e só se o sinal for forte.' : 'Aviso só quando a vela fechar.', extra);
   }
 
   /* O diário como ficará depois dos resultados desta leitura. */

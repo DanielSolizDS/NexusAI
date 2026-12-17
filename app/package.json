@@ -1,7 +1,7 @@
 {
   "name": "nexusai-robo",
   "productName": "NexusAI Robô",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Robozinho flutuante que lê o gráfico da corretora e mostra CALL, PUT ou AGUARDAR.",
   "main": "main.cjs",

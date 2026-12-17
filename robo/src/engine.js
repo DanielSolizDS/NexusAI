@@ -224,7 +224,50 @@ function decide(analysis, model) {
   return { side, p: 0.5 + analysis.score / 2 };
 }
 
-const api = { analyze, decide, atr, rsi, emaArr, bollinger, stochastic, swings, patterns, color, VOTE_INFO, MIN_CANDLES };
+/* ---------- sinal forte ----------
+   Regressão logística treinada em EUR/USD (ver robo/tools/strong-train.py). Usa só velas fechadas e
+   medidas sem escala, então vale para cotação ou pixels. Precisa de 60 velas. */
+const STRONG_CANDLES = 60;
+function strongFeatures(candles, an) {
+  const c = candles.slice(-STRONG_CANDLES), n = c.length, x = c[n - 1], a = an.atr;
+  const wide = (v, lo = -4, hi = 4) => clip(v, lo, hi);
+  const out = [...an.features, an.score, an.up, an.down, an.patterns.reduce((t, p) => t + p.dir, 0)];
+  for (let i = 1; i <= 6; i++) { const k = c[n - i]; out.push(color(k), wide((k.c - k.o) / a), wide((k.h - k.l) / a, 0, 5)); }
+  for (const k of [c[n - 1], c[n - 2]]) {
+    const r = (k.h - k.l) || 1;
+    out.push((k.c - k.l) / r, (k.h - Math.max(k.o, k.c)) / r, (Math.min(k.o, k.c) - k.l) / r);
+  }
+  for (const len of [5, 10, 20, 40, 60]) {
+    let hi = -Infinity, lo = Infinity, sum = 0, colors = 0;
+    for (let i = Math.max(0, n - len); i < n; i++) { hi = Math.max(hi, c[i].h); lo = Math.min(lo, c[i].l); sum += c[i].c; colors += color(c[i]); }
+    const m = Math.min(len, n);
+    out.push((x.c - lo) / ((hi - lo) || 1), wide((x.c - sum / m) / a), colors / m, wide((x.c - c[Math.max(0, n - 1 - len)].c) / a, -8, 8));
+  }
+  return out;
+}
+
+/* model: {weights:[bias,...], threshold}. Só dá CALL ou PUT nos casos em que a inclinação passa do limiar. */
+function decideStrong(candles, model) {
+  if (!Array.isArray(candles) || candles.length < STRONG_CANDLES) {
+    return { side: 'AGUARDAR', p: 0.5, reason: `Preciso de ${STRONG_CANDLES} velas na tela. Diminua o zoom do gráfico.` };
+  }
+  let z = model.weights[0];
+  strongFeatures(candles, analyze(candles)).forEach((f, i) => { z += model.weights[i + 1] * f; });
+  const p = 1 / (1 + Math.exp(-clip(z, -30, 30)));
+  return { side: p >= 0.5 + model.threshold ? 'CALL' : p <= 0.5 - model.threshold ? 'PUT' : 'AGUARDAR', p };
+}
+
+/* O sinal forte foi treinado e testado só em moedas. */
+const CURRENCIES = new Set('USD EUR GBP JPY AUD CAD CHF NZD BRL MXN ZAR TRY SGD HKD NOK SEK DKK PLN CNH CNY INR RUB THB HUF CZK'.split(' '));
+const pairOf = asset => (String(asset).toUpperCase().match(/^\s*([A-Z]{3})\/([A-Z]{3})/) || []).slice(1);
+const isCurrency = asset => { const p = pairOf(asset); return p.length === 2 && p.every(c => CURRENCIES.has(c)); };
+/* Acerto medido em teste para mostrar: o do par, quando há casos suficientes e ele é menor que o geral. */
+function strongRate(strong, asset) {
+  const own = strong.pairs?.[pairOf(asset).join('/')];
+  return { tested: !!own, rate: own && own.n >= 200 ? Math.min(own.rate, strong.test.rate) : strong.test.rate };
+}
+
+const api = { analyze, decide, decideStrong, isCurrency, strongRate, strongFeatures, STRONG_CANDLES, atr, rsi, emaArr, bollinger, stochastic, swings, patterns, color, VOTE_INFO, MIN_CANDLES };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.NexusEngine = api;
 })(typeof self !== 'undefined' ? self : this);

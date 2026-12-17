@@ -298,3 +298,49 @@ test('franja de cor da captura do Windows não apaga as velas', () => {
   assert.ok(found, 'não achou');
   assert.ok(found.candles >= 60, `só ${found.candles} velas`);
 });
+
+test('sinal forte: decide só com velas fechadas, exige 60 e não muda com a escala da tela', () => {
+  const stats = require('../../robo/src/stats.json');
+  const list = series(75, 5);
+  const scaled = list.map(k => ({ o: k.o * 37 + 12, h: k.h * 37 + 12, l: k.l * 37 + 12, c: k.c * 37 + 12 }));
+  for (const tf of ['M1', 'M5', 'M15']) {
+    const model = stats.timeframes[tf].strong;
+    assert.strictEqual(model.weights.length, E.strongFeatures(list, E.analyze(list)).length + 1);
+    assert.ok(Math.abs(E.decideStrong(list, model).p - E.decideStrong(scaled, model).p) < 1e-9);
+    assert.strictEqual(E.decideStrong(list.slice(0, 59), model).side, 'AGUARDAR');
+    assert.ok(model.test.n > 500 && model.test.rate > 0.5);
+  }
+  assert.ok(['EUR/USD', 'usd/brl (OTC)', 'GBP/JPY'].every(E.isCurrency));
+  assert.ok(!['BTC/USD', 'ETH/USD', 'Ouro'].some(E.isCurrency));
+  const strong = { test: { rate: 0.56 }, pairs: { 'EUR/USD': { rate: 0.53, n: 400 }, 'GBP/USD': { rate: 0.4, n: 90 } } };
+  assert.deepStrictEqual(E.strongRate(strong, 'EUR/USD (OTC)'), { tested: true, rate: 0.53 });
+  assert.deepStrictEqual(E.strongRate(strong, 'GBP/USD'), { tested: true, rate: 0.56 });
+  assert.deepStrictEqual(E.strongRate(strong, 'USD/BRL'), { tested: false, rate: 0.56 });
+});
+
+test('o sinal não troca no meio da vela: nada de CALL ou PUT provisório', () => {
+  const p = P.createPipeline({ engine: E, vision: V, journal: J });
+  const cfg = S.clean({});
+  const all = series(120, 9);
+  const events = [], seen = new Map();
+  const model = { weights: [0, ...new Array(73).fill(0)], threshold: 0.0001, test: { rate: 0.56 } };
+  model.weights[1 + 25 + 4 + 1] = 1;                 // inclina pelo corpo da última vela fechada
+  for (let i = 0; i < 12; i++) {
+    for (let sec = 0; sec < 60; sec += 2) {
+      const forming = all[70 + i], wobble = Math.sin(sec) * 0.8;      // a vela atual balança o tempo todo
+      const candles = [...all.slice(i, 70 + i), { ...forming, c: forming.o + wobble, h: forming.o + 1, l: forming.o - 1 }];
+      const read = { candles, quality: { ok: true } };
+      const now = T0 - (T0 % 60) + i * 60 + sec + 0.5;
+      const { view, events: made } = p.step({ read, now, settings: cfg, model: null, strong: model, state: J.reduce(events), source: 'captura' });
+      events.push(...made);
+      if (view.side !== 'AGUARDAR') {
+        const key = Math.floor(now / 60);
+        assert.ok(!seen.has(key) || seen.get(key) === view.side, 'o lado mudou dentro da mesma vela');
+        seen.set(key, view.side);
+        assert.ok(sec <= P.ENTRY.M1, 'mostrou direção fora do momento de entrada');
+        assert.match(view.title, /FORTE/);
+      }
+    }
+  }
+  assert.ok(seen.size >= 5, `só ${seen.size} sinais`);
+});
