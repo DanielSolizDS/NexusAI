@@ -15,7 +15,7 @@ Deixe a página do robô aberta e não minimize a corretora. Se o gráfico for r
 
 ## Acerto medido
 
-Velas reais de BTC/USD (Bitstamp, 2025-2026) e EUR/USD (Dukascopy, jan-mar/2022). Divisão no tempo:
+Velas reais de BTC/USD (Bitstamp, 2025-2026) e EUR/USD (repositório FX-Data/FX-Data-EURUSD-DS, jan-mar/2022). Divisão no tempo:
 60% treino, 20% escolha do modelo, 20% teste. Só o teste aparece abaixo.
 
 | Tempo | Sinais fortes | Intervalo 95% | Em toda vela |
