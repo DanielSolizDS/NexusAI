@@ -419,27 +419,28 @@ function removeLines(cls, width, height) {
   }
 }
 
-/* Pixels de cor "cheia" (corpo da vela). O brilho em volta da vela atual é da mesma cor, porém lavado. */
+/* Pixels de cor "cheia" (corpo da vela). O brilho em volta da vela atual e a franja que a captura
+   do Windows cria nas bordas têm a mesma cor, porém com bem menos força (diferença entre os canais).
+   A saturação não serve: a franja escura é tão "saturada" quanto a vela. */
 function strongMask(data, cls) {
-  const sat = new Uint8Array(cls.length);
-  const hist = [null, new Uint32Array(101), new Uint32Array(101)], total = [0, 0, 0];
+  const chroma = new Uint8Array(cls.length);
+  const hist = [null, new Uint32Array(256), new Uint32Array(256)], total = [0, 0, 0];
   for (let i = 0; i < cls.length; i++) {
     const c = cls[i];
     if (!c) continue;
     const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
-    const max = Math.max(r, g, b);
-    sat[i] = max ? Math.round(100 * (max - Math.min(r, g, b)) / max) : 0;
-    hist[c][sat[i]]++; total[c]++;
+    chroma[i] = Math.max(r, g, b) - Math.min(r, g, b);
+    hist[c][chroma[i]]++; total[c]++;
   }
   const floor = [0, 0, 0];
   for (const c of [1, 2]) {
-    for (let s = 100, seen = 0; s >= 0; s--) {
+    for (let s = 255, seen = 0; s >= 0; s--) {
       seen += hist[c][s];
-      if (seen >= total[c] * 0.1) { floor[c] = s * 0.85; break; }
+      if (seen >= total[c] * 0.1) { floor[c] = s * 0.75; break; }
     }
   }
   const out = new Uint8Array(cls.length);
-  for (let i = 0; i < cls.length; i++) if (cls[i] && sat[i] >= floor[cls[i]]) out[i] = 1;
+  for (let i = 0; i < cls.length; i++) if (cls[i] && chroma[i] >= floor[cls[i]]) out[i] = 1;
   return out;
 }
 
@@ -553,6 +554,7 @@ function extractCandles(img, opts = {}) {
 function fillGaps(c) {
   if (c.length < 10) return c;
   const pitch = median(c.slice(1).map((k, i) => k.x - c[i].x));
+  while (c.length > 1 && c[1].x - c[0].x < 0.6 * pitch) c = c.slice(1);   // vela cortada na borda esquerda
   const out = [c[0]];
   for (let i = 1; i < c.length; i++) {
     const prev = out[out.length - 1], n = Math.round((c[i].x - prev.x) / pitch);

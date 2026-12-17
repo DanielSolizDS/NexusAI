@@ -274,3 +274,27 @@ test('botão acima do gráfico não corta as velas da direita', () => {
   const right = (found.rect.x + found.rect.w) * width;
   assert.ok(right >= 831 && right <= 859, `borda direita em ${right}`);
 });
+
+test('franja de cor da captura do Windows não apaga as velas', () => {
+  const width = 1000, height = 640, data = new Uint8ClampedArray(width * height * 4);
+  const box = ([r, g, b], x, y, w, h) => {
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) data.set([r, g, b, 255], (j * width + i) * 4);
+  };
+  // cores medidas num quadro real capturado no Windows: corpo e as duas franjas laterais
+  const green = { body: [48, 162, 93], edge: [88, 148, 119], out: [0, 46, 17] };
+  const red = { body: [248, 79, 44], edge: [178, 95, 84], out: [98, 15, 3] };
+  box([26, 32, 41], 0, 0, width, height);
+  const list = series(62, 11);
+  const hi = Math.max(...list.map(k => k.h)), lo = Math.min(...list.map(k => k.l));
+  const Y = v => Math.round(100 + (hi - v) / (hi - lo) * 420);
+  list.forEach((k, i) => {
+    const px = 90 + i * 12, c = k.c >= k.o ? green : red;
+    const top = Y(Math.max(k.o, k.c)), size = Math.max(1, Y(Math.min(k.o, k.c)) - top);
+    box(c.edge, px + 4, Y(k.h), 1, Math.max(1, Y(k.l) - Y(k.h)));
+    box(c.out, px - 1, top, 1, size); box(c.edge, px, top, 1, size); box(c.body, px + 1, top, 7, size);
+    box(c.edge, px + 8, top, 1, size); box(c.out, px + 9, top, 1, size);
+  });
+  const found = A.findChart({ data, width, height }, V);
+  assert.ok(found, 'não achou');
+  assert.ok(found.candles >= 60, `só ${found.candles} velas`);
+});

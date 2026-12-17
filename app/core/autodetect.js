@@ -65,7 +65,12 @@ function findChart(img, vision) {
   vision.removeLines(cls, width, height);
   vision.removeVerticalLines(cls, width, height);
   const strong = vision.strongMask(data, cls);
-  for (let i = 0; i < cls.length; i++) if (!strong[i]) cls[i] = 0;
+  // Primeiro só com a cor cheia; se botões muito fortes esconderem as velas, tenta com tudo.
+  return search(img, vision, cls.map((c, i) => (strong[i] ? c : 0))) || search(img, vision, cls);
+}
+
+function search(img, vision, cls) {
+  const { width, height } = img;
   const all = components(cls, width, height);
   const pieces = all.filter(c => c.w >= 2 && c.w <= 80 && c.h >= 2 && c.n >= 4);
   const counts = new Map();
@@ -103,10 +108,15 @@ function findChart(img, vision) {
 function fullChart({ row, pitch }, all, width, height) {
   const pieces = all.filter(c => c.w >= 2 && c.h >= 2 && c.n >= 4);
   const w = median(row.map(c => c.w)), tolerance = Math.max(1, Math.round(w * 0.25));
-  const x0ref = row[0].cx;
-  const ks = row.map(c => Math.round((c.cx - x0ref) / pitch));
+  // Passo com casas decimais: numera as velas uma a uma (um erro pequeno não se acumula) e ajusta uma reta.
+  const ks = [0];
+  for (let i = 1; i < row.length; i++) ks.push(ks[i - 1] + Math.max(1, Math.round((row[i].cx - row[i - 1].cx) / pitch)));
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const km = mean(ks), xm = mean(row.map(c => c.cx));
+  const spread = ks.reduce((s, k) => s + (k - km) ** 2, 0);
+  const step = spread ? ks.reduce((s, k, i) => s + (k - km) * (row[i].cx - xm), 0) / spread : pitch;
+  const x0ref = xm - step * km;
   const last = ks[ks.length - 1];
-  const step = last ? (row[row.length - 1].cx - x0ref) / last : pitch;   // passo com casas decimais
   const slot = c => Math.round((c.cx - x0ref) / step);
   const onGrid = c => Math.abs(c.w - w) <= tolerance && c.h < 0.7 * height &&
     Math.abs(c.cx - x0ref - slot(c) * step) <= Math.max(2, step * 0.3);
