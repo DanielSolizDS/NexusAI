@@ -16,6 +16,13 @@ Em moedas, nos tempos M1, M5 e M15, o modo **Só sinais fortes** decide uma vez,
 **COMPRA FORTE** ou **VENDA FORTE** só nos casos mais claros. Deixe 65 velas ou mais na tela.
 Regra, números por tempo gráfico e limites do teste: [`../robo/README.md`](../robo/README.md#sinal-forte-moedas).
 
+## Momento da entrada
+
+1. **PREPARE-SE** (amarelo, um bip): perto do fim da vela, quando ela já caminha para um sinal. Não diz o lado; pode não confirmar.
+2. **ENTRE AGORA: COMPRA** ou **VENDA** (verde ou vermelho, com contagem): a vela fechou e o sinal valeu.
+   Dura 10 s em M1, 30 s em M5, 60 s em M15 e 120 s em H1.
+3. Depois disso aparece **ENTRADA ENCERRADA**: não entre.
+
 ## Horários
 
 O relógio do robô segue a regra de compra da IQ Option: mostra quanto falta para a compra fechar e o horário

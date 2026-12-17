@@ -669,6 +669,7 @@ const el = {};
 
 const TF = { M1: 60, M5: 300, M15: 900, H1: 3600 };
 const WINDOW = { M1: 10, M5: 30, M15: 60, H1: 120 };   // segundos em que a entrada ainda vale
+const ALERT = { M1: 10, M5: 20, M15: 30, H1: 60 };     // "prepare-se" tantos segundos antes da vela fechar
 const video = document.createElement('video');
 video.muted = true; video.playsInline = true;
 const grab = document.createElement('canvas');
@@ -676,6 +677,7 @@ const grab = document.createElement('canvas');
 let stream = null, rect = null, colors = null, picking = null, demo = null, audio = null, pip = null;
 let last = null;        // última leitura boa {candles, at}
 let signal = null;      // sinal da vela atual {id, side, p, entryUntil}
+let ready = null;       // vela em que o "prepare-se" já foi ligado
 let history = load('nexus-robo-history', []);
 let resumedAt = load('nexus-robo-resumed', 0);
 
@@ -843,6 +845,12 @@ function tick() {
   if (strong && cur.candles.length - 1 < E.STRONG_CANDLES) {
     return show('AGUARDAR', 'POUCAS VELAS NA TELA', `Preciso de ${E.STRONG_CANDLES} velas fechadas para o sinal forte. Diminua o zoom do gráfico.`, status);
   }
+  /* Aviso para se preparar, sem dizer o lado. Uma vez ligado, fica até a vela virar. */
+  const remaining = (cur.id + 1) * s - t;
+  if (ready !== cur.id && remaining > 0 && remaining <= (demo ? 3 : ALERT[el.tf.value]) && decide(cur.candles).side !== 'AGUARDAR') ready = cur.id;
+  if (ready === cur.id && !(signal && signal.id === cur.id && signal.side !== 'AGUARDAR' && t <= signal.entryUntil)) {
+    return show('AGUARDAR', `PREPARE-SE · ${Math.max(0, Math.ceil(remaining))} s`, 'Pode sair um sinal quando a vela fechar. Ainda não entre.', status);
+  }
   /* A decisão sai uma vez, quando a vela vira. Enquanto a vela se forma não há CALL nem PUT provisório. */
   if (signal && signal.id === cur.id) {
     if (signal.side === 'AGUARDAR') {
@@ -852,10 +860,10 @@ function tick() {
     const left = Math.ceil(signal.entryUntil - t);
     if (signal.strong) {
       const m = E.strongRate(strong || STATS.timeframes[el.tf.value].strong, el.asset.value);
-      return show(signal.side, `${signal.side === 'CALL' ? 'COMPRA' : 'VENDA'} FORTE`,
-        `Entre agora, vale por ${left}s. Em testes, sinais assim acertaram ${pct(m.rate)}${m.tested ? '' : ' (este par não foi testado)'}. Não é garantia.`, status);
+      return show(signal.side, `ENTRE AGORA · ${signal.side === 'CALL' ? 'COMPRA' : 'VENDA'} FORTE · ${left} s`,
+        `Em testes, sinais assim acertaram ${pct(m.rate)}${m.tested ? '' : ' (este par não foi testado)'}. Não é garantia.`, status);
     }
-    return show(signal.side, 'VELA ATUAL', `Entrada na vela que abriu agora. Estimativa: ${pct(signal.side === 'CALL' ? signal.p : 1 - signal.p)}. Vale por ${left}s.`, status);
+    return show(signal.side, `ENTRE AGORA · ${left} s`, `Entrada na vela que abriu agora. Estimativa: ${pct(signal.side === 'CALL' ? signal.p : 1 - signal.p)}.`, status);
   }
   show('AGUARDAR', 'AGUARDE A VELA FECHAR', 'Aviso só quando a vela fechar.', status);
 }

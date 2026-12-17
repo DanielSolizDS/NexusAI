@@ -295,19 +295,27 @@ function read() {
   return V.extractCandles(g.getImageData(0, 0, w, h), { colors });
 }
 
+/* Toca as notas em sequência. */
+function tones(notes) {
+  if (!settings.sound || !audio) return;
+  notes.forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f; g.gain.value = 0.12;
+    o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + i * 0.16); o.stop(audio.currentTime + i * 0.16 + 0.14);
+  });
+}
+function speak(words) {
+  if (!settings.voice || !window.speechSynthesis) return;
+  const say = new SpeechSynthesisUtterance(words);
+  say.lang = 'pt-BR'; speechSynthesis.cancel(); speechSynthesis.speak(say);
+}
+let alerted = null;
+function headsUp() { tones([520, 520]); speak('Prepare-se.'); }
 function announce(signal) {
-  if (settings.sound && audio) {
-    (signal.side === 'CALL' ? [660, 990] : [660, 440]).forEach((f, i) => {
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.frequency.value = f; g.gain.value = 0.12;
-      o.connect(g).connect(audio.destination);
-      o.start(audio.currentTime + i * 0.16); o.stop(audio.currentTime + i * 0.16 + 0.14);
-    });
-  }
-  if (settings.voice && window.speechSynthesis) {
-    const say = new SpeechSynthesisUtterance(`${signal.side === 'CALL' ? 'Cóu' : 'Pút'}. ${signal.asset.replace('/', ' ')}.`);
-    say.lang = 'pt-BR'; speechSynthesis.cancel(); speechSynthesis.speak(say);
-  }
+  const call = signal.side === 'CALL';
+  tones(call ? [660, 990, 660, 990] : [660, 440, 660, 440]);
+  speak(`Entre agora: ${call ? 'compra' : 'venda'}. ${signal.asset.replace('/', ' ')}.`);
 }
 
 let writing = Promise.resolve();
@@ -399,6 +407,19 @@ function render(v) {
   text('[data-loss]', String(stats.loss));
   $$('.ring').forEach(r => r.setAttribute('stroke-dashoffset', String(RING * (1 - v.progress))));
 
+  // Momento da entrada: contagem grande no lugar do relógio de compra, para não haver dois relógios.
+  const box = v.enter ? { cls: v.side === 'PUT' ? 'put' : 'call', label: v.side === 'PUT' ? 'ENTRE AGORA: VENDA' : 'ENTRE AGORA: COMPRA', left: v.enter.left, part: v.enter.left / v.enter.total }
+    : v.alert ? { cls: 'ready', label: 'PREPARE-SE', left: v.alert.left, part: v.alert.left / (demo ? 3 : P.ALERT[settings.tf]) } : null;
+  $$('[data-enter]').forEach(n => {
+    n.hidden = !box;
+    if (!box) return;
+    n.className = 'enter ' + box.cls;
+    n.querySelector('i').style.width = Math.round(100 * Math.max(0, Math.min(1, box.part))) + '%';
+  });
+  $$('.times').forEach(n => { n.hidden = !!box; });
+  if (box) { text('[data-enter-text]', box.label); text('[data-enter-left]', `${Math.ceil(box.left)} s`); }
+  if (v.alert && v.alert.candle !== alerted) { alerted = v.alert.candle; if (settings.mode === 'forte') headsUp(); }
+
   const otc = !demo && /OTC/i.test(settings.asset) ? ' · OTC não foi testado' : '';
   $('detail').textContent = v.detail + otc;
   $('below').hidden = !(v.below && v.side !== 'AGUARDAR' && !demo);
@@ -407,7 +428,7 @@ function render(v) {
   $('rate').textContent = stats.rate === null ? '–' : pct(stats.rate);
   const status = $('status');
   const [label, cls] = demo ? ['demonstração', 'bad'] : !source ? ['sem janela', ''] :
-    v.phase === 'sinal' || v.phase === 'espera' || v.phase === 'lendo' || v.phase === 'pausa' ? ['conectado', 'on'] : ['atenção', 'bad'];
+    v.phase === 'sinal' || v.phase === 'espera' || v.phase === 'preparar' || v.phase === 'lendo' || v.phase === 'pausa' ? ['conectado', 'on'] : ['atenção', 'bad'];
   status.textContent = label; status.className = 'pill ' + cls;
 
   const a = v.analysis;

@@ -344,3 +344,35 @@ test('o sinal não troca no meio da vela: nada de CALL ou PUT provisório', () =
   }
   assert.ok(seen.size >= 5, `só ${seen.size} sinais`);
 });
+
+test('momento da entrada: prepare-se sem lado antes da vela fechar, depois ENTRE AGORA com contagem', () => {
+  const p = P.createPipeline({ engine: E, vision: V, journal: J });
+  const cfg = S.clean({});
+  const all = series(120, 9);
+  const model = { weights: [0, ...new Array(73).fill(0)], threshold: 0.0001, test: { rate: 0.56 } };
+  model.weights[1 + 25 + 4 + 1] = 1;
+  const events = [], views = [];
+  const start = T0 - (T0 % 60);
+  for (let t = 0; t < 60 * 8; t++) {
+    const i = Math.floor(t / 60);
+    const forming = all[70 + i];
+    const wobble = { ...forming, h: forming.h + (t % 7) };          // a vela atual mexe, como na tela
+    const read = { candles: [...all.slice(i, 70 + i), wobble], quality: { ok: true } };
+    const r = p.step({ read, now: start + t + 0.5, settings: cfg, model: null, strong: model, state: J.reduce(events), source: 'captura' });
+    events.push(...r.events);
+    views.push({ i, sec: t % 60, ...r.view });
+  }
+  const alerts = views.filter(v => v.phase === 'preparar');
+  assert.ok(alerts.length > 0, 'nunca avisou para se preparar');
+  for (const v of alerts) {
+    assert.strictEqual(v.side, 'AGUARDAR');
+    assert.ok(v.sec >= 60 - P.ALERT.M1 - 1, `avisou cedo demais (${v.sec} s)`);
+    assert.doesNotMatch(v.title + v.detail, /CALL|PUT|COMPRA|VENDA/);
+  }
+  const entries = views.filter(v => v.enter);
+  assert.ok(entries.length > 0);
+  for (const v of entries) {
+    assert.notStrictEqual(v.side, 'AGUARDAR');
+    assert.ok(v.enter.left >= 0 && v.enter.left <= P.ENTRY.M1 && v.enter.total === P.ENTRY.M1);
+  }
+});

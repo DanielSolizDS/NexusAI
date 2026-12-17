@@ -92,3 +92,14 @@ footer{font-size:10px;color:var(--muted);text-align:center;padding:6px 10px;bord
 .msg.bot{align-self:stretch;background:var(--box);border:1px solid var(--line)}
 .ask{display:flex;gap:6px}.ask input{flex:1;min-width:0}
 button:disabled{opacity:.5;cursor:default}
+
+/* momento da entrada */
+.enter{position:relative;overflow:hidden;box-sizing:border-box;width:100%;border-radius:10px;border:2px solid currentColor;padding:7px 8px 10px;text-align:center;font-size:17px;font-weight:800;letter-spacing:.03em;line-height:1.15}
+.enter[hidden],.times[hidden]{display:none}
+.enter b{display:block;font-size:13px}
+.enter i{position:absolute;left:0;bottom:0;height:4px;background:currentColor}
+.enter.call{color:var(--up);background:#35e08b26;animation:pulse .8s ease-in-out infinite alternate}
+.enter.put{color:var(--down);background:#ff5d6c26;animation:pulse .8s ease-in-out infinite alternate}
+.enter.ready{color:var(--wait);background:#ffca5f14}
+@keyframes pulse{from{box-shadow:0 0 0 0 currentColor}to{box-shadow:0 0 16px 1px currentColor}}
+#compact .enter{width:calc(100% - 16px);flex:none}

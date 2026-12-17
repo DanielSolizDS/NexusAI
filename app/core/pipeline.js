@@ -6,6 +6,7 @@
 
 const TF = { M1: 60, M5: 300, M15: 900, H1: 3600 };
 const ENTRY = { M1: 10, M5: 30, M15: 60, H1: 120 };   // segundos em que a entrada ainda vale
+const ALERT = { M1: 10, M5: 20, M15: 30, H1: 60 };   // "prepare-se" tantos segundos antes da vela fechar
 const FROZEN_AFTER = 30;                              // segundos sem nenhuma mudança no gráfico
 const BUY_LEAD = { M1: 30, M5: 30, M15: 300, H1: 300 };  // a compra fecha estes segundos antes de expirar
 
@@ -19,10 +20,10 @@ const hhmm = t => new Date(t * 1000).toLocaleTimeString('pt-BR', { hour: '2-digi
 
 
 function createPipeline({ engine, vision, journal }) {
-  let last, signal, turns, missed, offTurnAt, sig, sigSince, view;
+  let last, signal, turns, missed, offTurnAt, sig, sigSince, view, ready;
 
   function reset() {
-    last = null; signal = null; turns = []; missed = 0; offTurnAt = null; sig = ''; sigSince = 0; view = null;
+    last = null; signal = null; turns = []; missed = 0; offTurnAt = null; sig = ''; sigSince = 0; view = null; ready = null;
   }
   reset();
 
@@ -156,6 +157,17 @@ function createPipeline({ engine, vision, journal }) {
       return { estimate: value, need, below: value < need };
     };
 
+    /* Aviso para se preparar, sem dizer o lado: o lado só existe depois que a vela fecha.
+       Uma vez ligado, fica até a vela virar, para não piscar. */
+    const remaining = (cur.id + 1) * s - now;
+    if (ready !== cur.id && remaining > 0 && remaining <= (demo ? 3 : ALERT[settings.tf]) && decide(candles).side !== 'AGUARDAR') ready = cur.id;
+    const entering = signal && signal.candle === cur.id && signal.side !== 'AGUARDAR' && now <= signal.until;
+    if (ready === cur.id && !entering) {
+      return out('preparar', 'AGUARDAR', `PREPARE-SE · ${hhmm((cur.id + 1) * s)}`,
+        'Pode sair um sinal quando a vela fechar. Ainda não entre: espere aparecer ENTRE AGORA.',
+        { ...extra, alert: { candle: cur.id, left: Math.max(0, remaining) } });
+    }
+
     if (signal && signal.candle === cur.id) {
       const expiry = hhmm((cur.id + 1) * s);
       if (signal.side === 'AGUARDAR') {
@@ -171,7 +183,8 @@ function createPipeline({ engine, vision, journal }) {
       const detail = strong
         ? `Entre agora, vale por ${Math.ceil(signal.until - now)} s. Em testes, sinais assim acertaram ${pct(e.estimate)}${e.tested ? '' : ' (este par não foi testado)'}. Não é garantia.`
         : `Estimativa ${pct(e.estimate)} · vale por ${Math.ceil(signal.until - now)} s`;
-      return out('sinal', signal.side, title, detail, { ...extra, ...e, fresh: turned });
+      const enter = { left: signal.until - now, total: signal.until - cur.id * s };
+      return out('sinal', signal.side, title, detail, { ...extra, ...e, enter, fresh: turned });
     }
     // Vela em formação: nada de CALL ou PUT provisório, que ficava trocando.
     return out('espera', 'AGUARDAR', `AGUARDE A VELA FECHAR · ${hhmm((cur.id + 1) * s)}`,
@@ -188,7 +201,7 @@ function createPipeline({ engine, vision, journal }) {
   return { step, reset };
 }
 
-const api = { createPipeline, buyWindow, TF, ENTRY, BUY_LEAD, FROZEN_AFTER };
+const api = { createPipeline, buyWindow, TF, ENTRY, ALERT, BUY_LEAD, FROZEN_AFTER };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.NexusPipeline = api;
 })(typeof self !== 'undefined' ? self : this);
