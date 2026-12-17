@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080f1b">
+<title>NexusAI Robô — sinal CALL/PUT sobre a corretora</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style id="css">
+:root{color-scheme:dark;--bg:#080f1b;--panel:#111d30;--line:#263b52;--text:#eaf2ff;--muted:#9db0c7;--cyan:#62e9ff;--up:#3ee08f;--down:#ff5d67;--wait:#ffcd66}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,Segoe UI,sans-serif}
+main{max-width:1100px;margin:auto;padding:22px}
+h1{margin:0;font-size:30px;letter-spacing:-.03em}h1 span{color:var(--cyan)}
+h2{font-size:17px;margin:0 0 10px}
+p{margin:6px 0}small,.muted{color:var(--muted)}
+a{color:var(--cyan)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+button,select,input,.btn{font:inherit;color:var(--text);background:#16304a;border:1px solid #375673;border-radius:9px;padding:10px 14px}
+button,.btn{cursor:pointer;text-decoration:none;display:inline-block}
+button.main{background:var(--cyan);border-color:var(--cyan);color:#052330;font-weight:800}
+button:disabled{opacity:.4;cursor:default}
+input[type=number]{width:90px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.warn{border-color:#8a6a2b;background:#2a2213}
+#stage{position:relative;margin-top:12px;max-width:100%;user-select:none;touch-action:none}
+#preview{display:block;width:100%;border-radius:8px;background:#000;cursor:crosshair}
+#selection{position:absolute;border:2px solid var(--cyan);background:#62e9ff1f;pointer-events:none;display:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.scroll{overflow-x:auto}
+.up{color:var(--up)}.down{color:var(--down)}.wait{color:var(--wait)}
+/* painel flutuante */
+#panel{width:300px;margin:0 auto;padding:12px;background:#0b1526;border:2px solid var(--line);border-radius:16px;text-align:center;color:var(--text)}
+#panel[data-side=CALL]{border-color:var(--up);box-shadow:0 0 24px #3ee08f55}
+#panel[data-side=PUT]{border-color:var(--down);box-shadow:0 0 24px #ff5d6755}
+#panel .top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+#panel svg{width:74px;height:64px;color:var(--cyan)}
+#panel[data-side=CALL] svg{color:var(--up)}#panel[data-side=PUT] svg{color:var(--down)}#panel[data-side=AGUARDAR] svg{color:var(--wait)}
+#pTitle{font-size:12px;letter-spacing:.14em;color:var(--muted)}
+#pSignal{font-size:46px;font-weight:900;line-height:1.1}
+#pDetail{font-size:13px;min-height:2.9em}
+#pBar{height:6px;background:#1d2d44;border-radius:4px;overflow:hidden;margin:6px 0}
+#pBar i{display:block;height:100%;width:0;background:var(--cyan)}
+#pScore{display:flex;justify-content:center;gap:18px;font-weight:800;margin:6px 0}
+#pRate{font-size:11px;color:var(--muted)}
+#pStatus{font-size:11px;color:var(--muted);min-height:1.5em}
+#panel button{padding:5px 10px;font-size:12px}
+body.pip{padding:6px}body.pip #panel{width:100%}
+</style>
+</head>
+<body>
+<main>
+  <h1>NexusAI <span>Robô</span></h1>
+  <p class="muted">Lê as velas na tela da corretora e mostra CALL, PUT ou AGUARDAR num painel que fica por cima. Não pede senha, não clica e não envia ordens. A imagem não sai do seu computador.</p>
+
+  <section class="warn">
+    <h2>Antes de usar dinheiro</h2>
+    <p>Nos testes com preços reais, o acerto ficou entre <b id="range">—</b>. Com payout de 80%, é preciso acertar <b>55,6%</b> só para empatar. Nenhum robô garante a próxima vela e não existe “antiloss”. Teste na conta demonstração. A CVM alertou que a IQ Option não tem autorização para captar clientes no Brasil.</p>
+  </section>
+
+  <section>
+    <h2>1. Ligar na corretora</h2>
+    <p class="muted">Use Chrome ou Edge no computador. Abra o gráfico em <b>velas verdes e vermelhas</b>, sem indicadores por cima, com pelo menos 40 velas visíveis.</p>
+    <div class="row">
+      <button id="capture" class="main">Capturar janela da corretora</button>
+      <button id="demo">Ver demonstração</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label>Sinais<select id="mode"><option value="forte">Só os mais fortes (recomendado)</option><option value="sempre">CALL ou PUT em toda vela</option></select></label>
+      <label>Tempo gráfico<select id="tf"><option value="M1">M1</option><option value="M5">M5</option><option value="M15">M15</option><option value="H1">H1</option></select></label>
+      <label>Ativo<input id="asset" list="assets" value="EUR/USD" autocomplete="off"></label>
+      <datalist id="assets"><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>USD/NOK</option><option>ETH/USD</option><option>BTC/USD</option><option>EUR/USD (OTC)</option></datalist>
+      <label>Payout %<input id="payout" type="number" min="1" max="200" value="80"></label>
+      <label>Parar após perdas seguidas<input id="maxStreak" type="number" min="1" max="20" value="3"></label>
+      <label>Máx. de perdas no dia<input id="maxDay" type="number" min="1" max="100" value="5"></label>
+      <label>Ajuste do relógio (s)<input id="offset" type="number" min="-30" max="30" value="0"></label>
+      <label>Som<select id="sound"><option value="1">Ligado</option><option value="0">Desligado</option></select></label>
+    </div>
+    <p id="hint" role="status">Nada capturado ainda.</p>
+    <div id="stage" hidden><canvas id="preview"></canvas><div id="selection"></div></div>
+    <div class="row" style="margin-top:10px">
+      <button id="calibrate" disabled>Calibrar cores (se não ler)</button>
+      <button id="float" class="main">Abrir painel flutuante</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Painel do robô</h2>
+    <div id="home">
+      <div id="panel" data-side="AGUARDAR">
+        <div class="top"><span id="pAsset">EUR/USD · M1</span><span id="pClock">00:00</span></div>
+        <svg viewBox="0 0 74 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M37 12V4M31 4h12M16 14h42l9 14v18l-9 12H16L7 46V28z"/><path d="M17 26h40v16H17z" fill="#05101c"/>
+          <circle cx="28" cy="34" r="4" fill="currentColor"/><circle cx="46" cy="34" r="4" fill="currentColor"/><path d="M28 50h18M2 30v12M72 30v12"/>
+        </svg>
+        <div id="pTitle">AGUARDANDO GRÁFICO</div>
+        <div id="pSignal" class="wait">AGUARDAR</div>
+        <div id="pDetail">Capture a janela da corretora.</div>
+        <div id="pBar"><i></i></div>
+        <div id="pScore"><span class="up">WIN <b id="pWin">0</b></span><span class="down">LOSS <b id="pLoss">0</b></span></div>
+        <div id="pRate"></div>
+        <div id="pStatus"></div>
+        <button id="resume" hidden>Retomar após a pausa</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Análise da leitura atual</h2>
+    <p id="summary" class="muted">Sem dados.</p>
+    <div class="scroll"><table><tbody id="votes"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Histórico dos sinais</h2>
+    <p class="muted">Resultado = cor da vela seguinte lida na tela. O preço de entrada e de expiração da corretora pode ser diferente.</p>
+    <div class="row"><button id="export">Exportar CSV</button><button id="clear">Apagar histórico</button></div>
+    <div class="scroll"><table><thead><tr><th>Hora</th><th>Ativo</th><th>TF</th><th>Sinal</th><th>Resultado</th></tr></thead><tbody id="log"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Acerto medido em preços reais</h2>
+    <p class="muted" id="dataInfo"></p>
+    <div class="scroll"><table><thead><tr><th>TF</th><th>Acerto</th><th>Intervalo 95%</th><th>Sinais testados</th><th>Velas com sinal</th><th>Em toda vela</th><th>Com o seu payout</th></tr></thead><tbody id="stats"></tbody></table></div>
+    <details><summary>Cada padrão de vela e estratégia, um por um</summary>
+      <p class="muted">Poucos casos = pouca confiança. Entre muitos padrões, algum sempre parece bom por sorte.</p>
+      <div class="scroll"><table><thead><tr><th>TF</th><th>Padrão</th><th>Acerto</th><th>Intervalo 95%</th><th>Casos</th></tr></thead><tbody id="patterns"></tbody></table></div>
+    </details>
+  </section>
+
+  <section>
+    <h2>Baixar para o PC</h2>
+    <p class="muted">O arquivo é o robô inteiro: baixe e abra com dois cliques no Chrome ou Edge.</p>
+    <div class="row">
+      <a class="btn" href="NexusAI-Robo.html" download>Baixar NexusAI-Robo.html</a>
+      <button id="install" hidden>Instalar como aplicativo</button>
+    </div>
+  </section>
+</main>
+<script>/*STATS*/</script>
+<script>/*ENGINE*/</script>
+<script>/*VISION*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

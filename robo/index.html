@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080f1b">
+<title>NexusAI Robô — sinal CALL/PUT sobre a corretora</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style id="css">
+:root{color-scheme:dark;--bg:#080f1b;--panel:#111d30;--line:#263b52;--text:#eaf2ff;--muted:#9db0c7;--cyan:#62e9ff;--up:#3ee08f;--down:#ff5d67;--wait:#ffcd66}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,Segoe UI,sans-serif}
+main{max-width:1100px;margin:auto;padding:22px}
+h1{margin:0;font-size:30px;letter-spacing:-.03em}h1 span{color:var(--cyan)}
+h2{font-size:17px;margin:0 0 10px}
+p{margin:6px 0}small,.muted{color:var(--muted)}
+a{color:var(--cyan)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+button,select,input,.btn{font:inherit;color:var(--text);background:#16304a;border:1px solid #375673;border-radius:9px;padding:10px 14px}
+button,.btn{cursor:pointer;text-decoration:none;display:inline-block}
+button.main{background:var(--cyan);border-color:var(--cyan);color:#052330;font-weight:800}
+button:disabled{opacity:.4;cursor:default}
+input[type=number]{width:90px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.warn{border-color:#8a6a2b;background:#2a2213}
+#stage{position:relative;margin-top:12px;max-width:100%;user-select:none;touch-action:none}
+#preview{display:block;width:100%;border-radius:8px;background:#000;cursor:crosshair}
+#selection{position:absolute;border:2px solid var(--cyan);background:#62e9ff1f;pointer-events:none;display:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.scroll{overflow-x:auto}
+.up{color:var(--up)}.down{color:var(--down)}.wait{color:var(--wait)}
+/* painel flutuante */
+#panel{width:300px;margin:0 auto;padding:12px;background:#0b1526;border:2px solid var(--line);border-radius:16px;text-align:center;color:var(--text)}
+#panel[data-side=CALL]{border-color:var(--up);box-shadow:0 0 24px #3ee08f55}
+#panel[data-side=PUT]{border-color:var(--down);box-shadow:0 0 24px #ff5d6755}
+#panel .top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+#panel svg{width:74px;height:64px;color:var(--cyan)}
+#panel[data-side=CALL] svg{color:var(--up)}#panel[data-side=PUT] svg{color:var(--down)}#panel[data-side=AGUARDAR] svg{color:var(--wait)}
+#pTitle{font-size:12px;letter-spacing:.14em;color:var(--muted)}
+#pSignal{font-size:46px;font-weight:900;line-height:1.1}
+#pDetail{font-size:13px;min-height:2.9em}
+#pBar{height:6px;background:#1d2d44;border-radius:4px;overflow:hidden;margin:6px 0}
+#pBar i{display:block;height:100%;width:0;background:var(--cyan)}
+#pScore{display:flex;justify-content:center;gap:18px;font-weight:800;margin:6px 0}
+#pRate{font-size:11px;color:var(--muted)}
+#pStatus{font-size:11px;color:var(--muted);min-height:1.5em}
+#panel button{padding:5px 10px;font-size:12px}
+body.pip{padding:6px}body.pip #panel{width:100%}
+</style>
+</head>
+<body>
+<main>
+  <h1>NexusAI <span>Robô</span></h1>
+  <p class="muted">Lê as velas na tela da corretora e mostra CALL, PUT ou AGUARDAR num painel que fica por cima. Não pede senha, não clica e não envia ordens. A imagem não sai do seu computador.</p>
+
+  <section class="warn">
+    <h2>Antes de usar dinheiro</h2>
+    <p>Nos testes com preços reais, o acerto ficou entre <b id="range">—</b>. Com payout de 80%, é preciso acertar <b>55,6%</b> só para empatar. Nenhum robô garante a próxima vela e não existe “antiloss”. Teste na conta demonstração. A CVM alertou que a IQ Option não tem autorização para captar clientes no Brasil.</p>
+  </section>
+
+  <section>
+    <h2>1. Ligar na corretora</h2>
+    <p class="muted">Use Chrome ou Edge no computador. Abra o gráfico em <b>velas verdes e vermelhas</b>, sem indicadores por cima, com pelo menos 40 velas visíveis.</p>
+    <div class="row">
+      <button id="capture" class="main">Capturar janela da corretora</button>
+      <button id="demo">Ver demonstração</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label>Sinais<select id="mode"><option value="forte">Só os mais fortes (recomendado)</option><option value="sempre">CALL ou PUT em toda vela</option></select></label>
+      <label>Tempo gráfico<select id="tf"><option value="M1">M1</option><option value="M5">M5</option><option value="M15">M15</option><option value="H1">H1</option></select></label>
+      <label>Ativo<input id="asset" list="assets" value="EUR/USD" autocomplete="off"></label>
+      <datalist id="assets"><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>USD/NOK</option><option>ETH/USD</option><option>BTC/USD</option><option>EUR/USD (OTC)</option></datalist>
+      <label>Payout %<input id="payout" type="number" min="1" max="200" value="80"></label>
+      <label>Parar após perdas seguidas<input id="maxStreak" type="number" min="1" max="20" value="3"></label>
+      <label>Máx. de perdas no dia<input id="maxDay" type="number" min="1" max="100" value="5"></label>
+      <label>Ajuste do relógio (s)<input id="offset" type="number" min="-30" max="30" value="0"></label>
+      <label>Som<select id="sound"><option value="1">Ligado</option><option value="0">Desligado</option></select></label>
+    </div>
+    <p id="hint" role="status">Nada capturado ainda.</p>
+    <div id="stage" hidden><canvas id="preview"></canvas><div id="selection"></div></div>
+    <div class="row" style="margin-top:10px">
+      <button id="calibrate" disabled>Calibrar cores (se não ler)</button>
+      <button id="float" class="main">Abrir painel flutuante</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Painel do robô</h2>
+    <div id="home">
+      <div id="panel" data-side="AGUARDAR">
+        <div class="top"><span id="pAsset">EUR/USD · M1</span><span id="pClock">00:00</span></div>
+        <svg viewBox="0 0 74 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M37 12V4M31 4h12M16 14h42l9 14v18l-9 12H16L7 46V28z"/><path d="M17 26h40v16H17z" fill="#05101c"/>
+          <circle cx="28" cy="34" r="4" fill="currentColor"/><circle cx="46" cy="34" r="4" fill="currentColor"/><path d="M28 50h18M2 30v12M72 30v12"/>
+        </svg>
+        <div id="pTitle">AGUARDANDO GRÁFICO</div>
+        <div id="pSignal" class="wait">AGUARDAR</div>
+        <div id="pDetail">Capture a janela da corretora.</div>
+        <div id="pBar"><i></i></div>
+        <div id="pScore"><span class="up">WIN <b id="pWin">0</b></span><span class="down">LOSS <b id="pLoss">0</b></span></div>
+        <div id="pRate"></div>
+        <div id="pStatus"></div>
+        <button id="resume" hidden>Retomar após a pausa</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Análise da leitura atual</h2>
+    <p id="summary" class="muted">Sem dados.</p>
+    <div class="scroll"><table><tbody id="votes"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Histórico dos sinais</h2>
+    <p class="muted">Resultado = cor da vela seguinte lida na tela. O preço de entrada e de expiração da corretora pode ser diferente.</p>
+    <div class="row"><button id="export">Exportar CSV</button><button id="clear">Apagar histórico</button></div>
+    <div class="scroll"><table><thead><tr><th>Hora</th><th>Ativo</th><th>TF</th><th>Sinal</th><th>Resultado</th></tr></thead><tbody id="log"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Acerto medido em preços reais</h2>
+    <p class="muted" id="dataInfo"></p>
+    <div class="scroll"><table><thead><tr><th>TF</th><th>Acerto</th><th>Intervalo 95%</th><th>Sinais testados</th><th>Velas com sinal</th><th>Em toda vela</th><th>Com o seu payout</th></tr></thead><tbody id="stats"></tbody></table></div>
+    <details><summary>Cada padrão de vela e estratégia, um por um</summary>
+      <p class="muted">Poucos casos = pouca confiança. Entre muitos padrões, algum sempre parece bom por sorte.</p>
+      <div class="scroll"><table><thead><tr><th>TF</th><th>Padrão</th><th>Acerto</th><th>Intervalo 95%</th><th>Casos</th></tr></thead><tbody id="patterns"></tbody></table></div>
+    </details>
+  </section>
+
+  <section>
+    <h2>Baixar para o PC</h2>
+    <p class="muted">O arquivo é o robô inteiro: baixe e abra com dois cliques no Chrome ou Edge.</p>
+    <div class="row">
+      <a class="btn" href="NexusAI-Robo.html" download>Baixar NexusAI-Robo.html</a>
+      <button id="install" hidden>Instalar como aplicativo</button>
+    </div>
+  </section>
+</main>
+<script>window.NEXUS_STATS={"generated":"2026-12-17","data":[{"name":"BTCUSD","tf":"M1","candles":1021172,"from":"2025-01-07","to":"2026-12-17","testFrom":"2026-07-28"},{"name":"EURUSD","tf":"M1","candles":86115,"from":"2022-01-02","to":"2022-03-28","testFrom":"2022-03-10"},{"name":"BTCUSD","tf":"M5","candles":204234,"from":"2025-01-07","to":"2026-12-17","testFrom":"2026-07-28"},{"name":"EURUSD","tf":"M5","candles":17235,"from":"2022-01-02","to":"2022-03-28","testFrom":"2022-03-08"},{"name":"BTCUSD","tf":"M15","candles":68078,"from":"2025-01-07","to":"2026-12-17","testFrom":"2026-07-28"},{"name":"EURUSD","tf":"M15","candles":5759,"from":"2022-01-02","to":"2022-03-28","testFrom":"2022-03-02"},{"name":"BTCUSD","tf":"H1","candles":17019,"from":"2025-01-07","to":"2026-12-17","testFrom":"2026-07-28"},{"name":"EURUSD","tf":"H1","candles":1441,"from":"2022-01-02","to":"2022-03-28","testFrom":"2022-02-08"}],"timeframes":{"M1":{"all":{"n":209605,"rate":0.5095918513394242,"ci":[0.5074515396549243,0.5117318114351664]},"chosen":"modelo","model":{"weights":[0.00706,-0.00049,-0.01216,0.01308,-0.01854,0.03955,0.00543,-0.01781,0.00119,0.00201,0.02171,0.03717,0.0374,0.05269,-0.03913,0.00431,-0.13416,-0.13177,0.01296,-0.08745,0.04103,-0.00825,0.03084,0.01192,0.02334,0.02699],"threshold":0.03},"test":{"wins":1727,"n":3281,"rate":0.5263639134410241,"ci":[0.5092579120937212,0.5434082499519616],"coverage":0.014831121397316746},"markets":{"BTCUSD":{"wins":1662,"n":3135,"rate":0.5301435406698565,"ci":[0.5126463491672958,0.5475669473558548]},"EURUSD":{"wins":65,"n":146,"rate":0.4452054794520548,"ci":[0.3670211374202465,0.5261994368395052]}},"patterns":[{"name":"Vela: Estrela cadente","n":2797,"rate":0.5305684662138005,"ci":[0.5120436538619361,0.5490094238986913]},{"name":"Vela: Martelo","n":2740,"rate":0.5211678832116788,"ci":[0.5024461696300818,0.5398303232986645]},{"name":"Vela: Engolfo de baixa","n":11307,"rate":0.5202971610506766,"ci":[0.5110832151506018,0.5294973195463035]},{"name":"Vela: Estrela da manhã","n":2876,"rate":0.5180806675938804,"ci":[0.4998067525133534,0.536306344818111]},{"name":"Vela: Marubozu","n":26832,"rate":0.5168828264758497,"ci":[0.5109015165986135,0.5228593027378666]},{"name":"Vela: Pinça de topo","n":6525,"rate":0.5166283524904215,"ci":[0.5044967477126701,0.5287403888721722]},{"name":"Vela: Pinça de fundo","n":7164,"rate":0.515214963707426,"ci":[0.5036368769882377,0.5267767415269929]},{"name":"Repetir a cor da última vela","n":200623,"rate":0.5134655547968079,"ci":[0.5112781699187131,0.5156524239983871]},{"name":"Vela: Engolfo de alta","n":12446,"rate":0.512694841716214,"ci":[0.5039107291415724,0.5214711198933584]},{"name":"Vela: Harami de baixa","n":4423,"rate":0.5120958625367398,"ci":[0.49736047526394983,0.5268102563023208]},{"name":"Vela: Enforcado","n":2430,"rate":0.5106995884773663,"ci":[0.4908226373203377,0.5305427629587932]},{"name":"Vela: Linha de perfuração","n":2813,"rate":0.5101315321720583,"ci":[0.491656689956121,0.528578739682521]},{"name":"Vela: Nuvem negra","n":3050,"rate":0.5098360655737705,"ci":[0.49209327819064175,0.5275541062709491]},{"name":"Vela: Harami de alta","n":3943,"rate":0.5074816129850368,"ci":[0.4918769150548688,0.5230717466801246]},{"name":"Vela: Três corvos","n":3477,"rate":0.5038826574633305,"ci":[0.4872683252462253,0.5204884195593987]},{"name":"Vela: Estrela da noite","n":2993,"rate":0.5018376211159372,"ci":[0.4839336901027648,0.5197368408989405]},{"name":"MHI (minoria)","n":37363,"rate":0.501646013435752,"ci":[0.49657616444974134,0.5067155239759672]},{"name":"MHI (maioria)","n":37363,"rate":0.49835398656424806,"ci":[0.49328447602403286,0.5034238355502587]},{"name":"Vela: Martelo invertido","n":2664,"rate":0.4947447447447447,"ci":[0.4757799196487216,0.5137247046138282]},{"name":"Vela: Três soldados brancos","n":3835,"rate":0.4941329856584094,"ci":[0.47832287682388236,0.5099548369531071]},{"name":"3 velas iguais: reversão","n":48798,"rate":0.4906758473707939,"ci":[0.48624118486677387,0.49511197783846317]},{"name":"Inverter a cor da última vela","n":200623,"rate":0.48653444520319206,"ci":[0.48434757600161277,0.48872183008128683]}]},"M5":{"all":{"n":43717,"rate":0.5131870896905094,"ci":[0.5085007029574401,0.5178711590151346]},"chosen":"modelo","model":{"weights":[-0.00515,-0.01628,0.02759,-0.0329,-0.02818,0.06588,0.02471,-0.06048,-0.02805,0.0099,0.02094,0.01505,-0.00466,0.0248,-0.0274,-0.01415,-0.06847,0.01607,-0.04829,0.081,-0.05746,0.0259,0.03372,0.10122,-0.04264,0.03991],"threshold":0.04},"test":{"wins":2456,"n":4579,"rate":0.5363616510155056,"ci":[0.5218931335940676,0.5507692076048951],"coverage":0.10380395357272397},"markets":{"BTCUSD":{"wins":2291,"n":4265,"rate":0.5371629542790153,"ci":[0.5221716591355263,0.5520873623282826]},"EURUSD":{"wins":165,"n":314,"rate":0.5254777070063694,"ci":[0.4702709522680785,0.5800685879305613]}},"patterns":[{"name":"Vela: Enforcado","n":598,"rate":0.560200668896321,"ci":[0.5201580708803704,0.5994747361572288]},{"name":"Vela: Martelo invertido","n":712,"rate":0.5421348314606742,"ci":[0.5054099285681338,0.5784074969628776]},{"name":"Vela: Harami de alta","n":730,"rate":0.541095890410959,"ci":[0.5048261528007287,0.5769353608556245]},{"name":"Vela: Martelo","n":751,"rate":0.5326231691078562,"ci":[0.4968631649732142,0.5680511163806488]},{"name":"Vela: Pinça de fundo","n":1218,"rate":0.5287356321839081,"ci":[0.5006553118032017,0.5566352567942336]},{"name":"3 velas iguais: reversão","n":10102,"rate":0.5231637299544645,"ci":[0.5134168418315741,0.5328930073154776]},{"name":"Vela: Nuvem negra","n":515,"rate":0.5223300970873787,"ci":[0.47918357893245206,0.5651459428329577]},{"name":"Vela: Pinça de topo","n":1098,"rate":0.5200364298724954,"ci":[0.49046679565854584,0.5494663489967294]},{"name":"Vela: Estrela da noite","n":458,"rate":0.5152838427947598,"ci":[0.46957629969842335,0.5607371237783704]},{"name":"Vela: Harami de baixa","n":859,"rate":0.5122235157159488,"ci":[0.47881637029436636,0.5455218164597262]},{"name":"Vela: Estrela da manhã","n":527,"rate":0.5104364326375711,"ci":[0.4678353835617157,0.5528864287453829]},{"name":"Vela: Estrela cadente","n":731,"rate":0.5102599179206566,"ci":[0.474062112977304,0.5463504494034866]},{"name":"Inverter a cor da última vela","n":43387,"rate":0.5081245534376656,"ci":[0.5034198082541317,0.5128278600095785]},{"name":"Vela: Linha de perfuração","n":469,"rate":0.5074626865671642,"ci":[0.4623390404040317,0.5524650715861148]},{"name":"Vela: Engolfo de baixa","n":2985,"rate":0.5068676716917923,"ci":[0.48893489523034706,0.5247827939238724]},{"name":"Repetir a cor da última vela","n":43387,"rate":0.49187544656233434,"ci":[0.48717213999042147,0.4965801917458683]},{"name":"Vela: Engolfo de alta","n":3264,"rate":0.4856004901960784,"ci":[0.46848117477575857,0.5027536610865427]},{"name":"Vela: Marubozu","n":3102,"rate":0.48001289490651194,"ci":[0.4624668956054225,0.4976083381090077]},{"name":"Vela: Três corvos","n":548,"rate":0.4653284671532847,"ci":[0.42395199376142717,0.5071876666048808]},{"name":"Vela: Três soldados brancos","n":532,"rate":0.45300751879699247,"ci":[0.4111946603378039,0.4954941820365096]}]},"M15":{"all":{"n":14571,"rate":0.5185642714981813,"ci":[0.5104474392526224,0.5266713174959929]},"chosen":"modelo","model":{"weights":[-0.01034,0.05502,-0.04009,-0.00888,-0.13397,-0.04116,0.03274,-0.04605,0.01782,0.08988,0.01409,-0.09118,-0.00159,0.0169,-0.01507,0.00813,0.13793,0.15857,-0.00178,0.10709,-0.04831,0.00672,-0.15771,-0.1676,0.04857,-0.11025],"threshold":0.04},"test":{"wins":2598,"n":4949,"rate":0.5249545362699535,"ci":[0.5110274040231326,0.538842957266031],"coverage":0.33901904370461705},"markets":{"BTCUSD":{"wins":2432,"n":4626,"rate":0.5257241677475141,"ci":[0.5113192114385156,0.5400864349231224]},"EURUSD":{"wins":166,"n":323,"rate":0.5139318885448917,"ci":[0.459581682350113,0.5679545921020989]}},"patterns":[{"name":"Vela: Enforcado","n":184,"rate":0.6032608695652174,"ci":[0.5311546946266297,0.6711434118630936]},{"name":"Vela: Pinça de fundo","n":325,"rate":0.5507692307692308,"ci":[0.4964100127574522,0.603942254109027]},{"name":"Vela: Estrela da noite","n":157,"rate":0.5477707006369427,"ci":[0.4697019121472227,0.6235575431180818]},{"name":"Vela: Nuvem negra","n":102,"rate":0.5392156862745098,"ci":[0.4428178811663944,0.6327667660800568]},{"name":"3 velas iguais: reversão","n":3357,"rate":0.5379803395889187,"ci":[0.5210812213319791,0.5547926312173347]},{"name":"Vela: Pinça de topo","n":330,"rate":0.5363636363636364,"ci":[0.4824496551809232,0.5894407263652951]},{"name":"Vela: Harami de alta","n":207,"rate":0.5217391304347826,"ci":[0.45391437458061357,0.5887716987559576]},{"name":"Vela: Martelo invertido","n":227,"rate":0.5154185022026432,"ci":[0.4506906917752861,0.5796331320069091]},{"name":"Inverter a cor da última vela","n":14546,"rate":0.5106558504056098,"ci":[0.5025303760760285,0.5187756977990301]},{"name":"Vela: Estrela da manhã","n":123,"rate":0.5040650406504065,"ci":[0.4169294936759028,0.5909543551560261]},{"name":"Vela: Engolfo de baixa","n":1031,"rate":0.49757516973811833,"ci":[0.46712037325938344,0.5280479694125771]},{"name":"Vela: Linha de perfuração","n":119,"rate":0.4957983193277311,"ci":[0.4075121652496596,0.5843472699905197]},{"name":"Vela: Estrela cadente","n":245,"rate":0.4897959183673469,"ci":[0.4278414472899026,0.552065449306165]},{"name":"Repetir a cor da última vela","n":14546,"rate":0.4893441495943902,"ci":[0.48122430220096984,0.49746962392397165]},{"name":"Vela: Três corvos","n":138,"rate":0.4855072463768116,"ci":[0.40364772101389473,0.5681518074742217]},{"name":"Vela: Marubozu","n":579,"rate":0.48013816925734026,"ci":[0.4397079424427166,0.5208302209279145]},{"name":"Vela: Engolfo de alta","n":1252,"rate":0.4784345047923323,"ci":[0.4508720850932021,0.5061288615229955]},{"name":"Vela: Harami de baixa","n":247,"rate":0.4777327935222672,"ci":[0.41625768347569114,0.5398899411607329]},{"name":"Vela: Martelo","n":268,"rate":0.4626865671641791,"ci":[0.40393873110289313,0.5224890121122733]},{"name":"Vela: Três soldados brancos","n":115,"rate":0.4434782608695652,"ci":[0.35596659131789876,0.5346441039268639]}]},"H1":{"all":{"n":3530,"rate":0.4943342776203966,"ci":[0.47785597837130733,0.5108248951573758]},"chosen":"modelo","model":{"weights":[-0.08951,-0.02478,-0.10612,0.13384,-0.18475,0.17176,0.2224,0.00566,-0.12958,-0.10654,-0.2483,0.50621,0.33884,0.3717,-0.46866,0.13891,0.30869,-0.05914,0.0547,0.38385,-0.06145,-0.08945,-0.19124,-0.45368,-0.20936,-0.12744],"threshold":0.03},"test":{"wins":1089,"n":2149,"rate":0.5067473243369008,"ci":[0.48561593356411004,0.5278546348232714],"coverage":0.6086094590767488},"markets":{"BTCUSD":{"wins":1055,"n":2064,"rate":0.5111434108527132,"ci":[0.48957705102206256,0.5326683666153427]},"EURUSD":{"wins":34,"n":85,"rate":0.4,"ci":[0.30236068121692405,0.5062875196259243]}},"patterns":[{"name":"Vela: Harami de baixa","n":55,"rate":0.6545454545454545,"ci":[0.5225365801066264,0.7663746663584595]},{"name":"Vela: Pinça de topo","n":51,"rate":0.5686274509803921,"ci":[0.4326506123505807,0.694989719076657]},{"name":"Vela: Martelo invertido","n":42,"rate":0.5476190476190477,"ci":[0.399488627471227,0.6877683618136149]},{"name":"Vela: Engolfo de baixa","n":248,"rate":0.5403225806451613,"ci":[0.47815195622501033,0.6012630411384117]},{"name":"Vela: Enforcado","n":49,"rate":0.5306122448979592,"ci":[0.3938062701991985,0.6629671810210522]},{"name":"3 velas iguais: reversão","n":841,"rate":0.5279429250891795,"ci":[0.49415213300253213,0.5614795972531749]},{"name":"Vela: Martelo","n":70,"rate":0.5142857142857142,"ci":[0.39954182740260175,0.6275431761726186]},{"name":"Inverter a cor da última vela","n":3529,"rate":0.5111929725134599,"ci":[0.49469707994385864,0.5276645226821973]},{"name":"Vela: Harami de alta","n":46,"rate":0.5,"ci":[0.3611870167007237,0.6388129832992764]},{"name":"Vela: Estrela da noite","n":30,"rate":0.5,"ci":[0.3315385122717376,0.6684614877282624]},{"name":"Repetir a cor da última vela","n":3529,"rate":0.4888070274865401,"ci":[0.4723354773178026,0.5053029200561413]},{"name":"Vela: Marubozu","n":89,"rate":0.47191011235955055,"ci":[0.37151847587556575,0.5746263557516359]},{"name":"Vela: Estrela cadente","n":66,"rate":0.4696969696969697,"ci":[0.35430230971911897,0.5884252337506756]},{"name":"Vela: Engolfo de alta","n":301,"rate":0.46179401993355484,"ci":[0.40630830826871506,0.5182426716500362]},{"name":"Vela: Pinça de fundo","n":81,"rate":0.43209876543209874,"ci":[0.32971902770593203,0.5406275947057149]}]}}};</script>
+<script>/* NexusAI Robô — motor de análise. Roda no navegador e no Node (testes e backtest).
+   Recebe SOMENTE velas fechadas: [{o,h,l,c}] da mais antiga para a mais nova.
+   Os preços podem estar em qualquer unidade (cotação ou pixels da tela). */
+(function (root) {
+'use strict';
+
+const MIN_CANDLES = 30;
+const clip = (x, a = -3, b = 3) => Math.max(a, Math.min(b, x));
+const color = k => (k.c > k.o ? 1 : k.c < k.o ? -1 : 0);
+
+function emaArr(v, n) {
+  const k = 2 / (n + 1), out = [v[0]];
+  for (let i = 1; i < v.length; i++) out.push(out[i - 1] + k * (v[i] - out[i - 1]));
+  return out;
+}
+function atr(c, n = 14) {
+  let s = 0, m = 0;
+  for (let i = Math.max(1, c.length - n); i < c.length; i++) {
+    const p = c[i - 1].c;
+    s += Math.max(c[i].h - c[i].l, Math.abs(c[i].h - p), Math.abs(c[i].l - p));
+    m++;
+  }
+  return m ? s / m : 0;
+}
+function rsi(v, n = 14) {
+  let g = 0, l = 0;
+  for (let i = 1; i < v.length; i++) {
+    const d = v[i] - v[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up / n; l += dn / n; }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; }
+  }
+  return g + l ? 100 * g / (g + l) : 50;
+}
+function stochastic(c, n = 14) {
+  const k = [];
+  for (let j = c.length - 4; j < c.length; j++) {
+    let hi = -Infinity, lo = Infinity;
+    for (let i = j - n + 1; i <= j; i++) { hi = Math.max(hi, c[i].h); lo = Math.min(lo, c[i].l); }
+    k.push(hi > lo ? 100 * (c[j].c - lo) / (hi - lo) : 50);
+  }
+  return { k: k[3], d: (k[1] + k[2] + k[3]) / 3 };
+}
+function bollinger(v, n = 20, mult = 2) {
+  const t = v.slice(-n), mid = t.reduce((s, x) => s + x, 0) / t.length;
+  const sd = Math.sqrt(t.reduce((s, x) => s + (x - mid) ** 2, 0) / t.length);
+  const up = mid + mult * sd, lo = mid - mult * sd;
+  return { mid, up, lo, pb: up > lo ? (v[v.length - 1] - lo) / (up - lo) : 0.5 };
+}
+/* Topos e fundos: extremo local com k velas de cada lado. */
+function swings(c, k = 2) {
+  const out = [];
+  for (let i = k; i < c.length - k; i++) {
+    let hi = true, lo = true;
+    for (let j = i - k; j <= i + k; j++) {
+      if (j === i) continue;
+      if (c[j].h > c[i].h) hi = false;
+      if (c[j].l < c[i].l) lo = false;
+    }
+    if (hi) out.push({ i, price: c[i].h, type: 'H' });
+    if (lo) out.push({ i, price: c[i].l, type: 'L' });
+  }
+  return out;
+}
+/* Níveis de suporte/resistência: agrupa topos e fundos próximos (2+ toques). */
+function levels(sw, a) {
+  const p = sw.map(s => s.price).sort((x, y) => x - y), out = [];
+  let group = [];
+  for (const x of p) {
+    if (group.length && x - group[group.length - 1] > 0.4 * a) {
+      if (group.length >= 2) out.push({ price: group.reduce((s, y) => s + y, 0) / group.length, touches: group.length });
+      group = [];
+    }
+    group.push(x);
+  }
+  if (group.length >= 2) out.push({ price: group.reduce((s, y) => s + y, 0) / group.length, touches: group.length });
+  return out;
+}
+function efficiency(v, n = 20) {
+  const t = v.slice(-n - 1);
+  let path = 0;
+  for (let i = 1; i < t.length; i++) path += Math.abs(t[i] - t[i - 1]);
+  return path ? Math.abs(t[t.length - 1] - t[0]) / path : 0;
+}
+
+function patterns(c, a) {
+  const n = c.length, x = c[n - 1], p = c[n - 2], q = c[n - 3];
+  const body = k => Math.abs(k.c - k.o), range = k => Math.max(k.h - k.l, 1e-12);
+  const upper = k => k.h - Math.max(k.o, k.c), lower = k => Math.min(k.o, k.c) - k.l;
+  const before = p.c - c[n - 7].c; // movimento anterior à última vela
+  const down = before < -a, up = before > a;
+  const out = [], add = (name, dir) => out.push({ name, dir });
+
+  if (body(x) <= 0.1 * range(x)) add('Doji', 0);
+  if (lower(x) >= 2 * body(x) && upper(x) <= 0.25 * range(x) && range(x) > 0.6 * a) {
+    if (down) add('Martelo', 1); else if (up) add('Enforcado', -1);
+  }
+  if (upper(x) >= 2 * body(x) && lower(x) <= 0.25 * range(x) && range(x) > 0.6 * a) {
+    if (down) add('Martelo invertido', 1); else if (up) add('Estrela cadente', -1);
+  }
+  if (body(x) >= 0.85 * range(x) && body(x) > 1.2 * a) add('Marubozu', color(x));
+  if (color(x) === 1 && color(p) === -1 && x.c >= p.o && x.o <= p.c && body(x) > body(p)) add('Engolfo de alta', 1);
+  if (color(x) === -1 && color(p) === 1 && x.c <= p.o && x.o >= p.c && body(x) > body(p)) add('Engolfo de baixa', -1);
+  if (body(p) > a && body(x) < 0.5 * body(p) && color(x) === -color(p) &&
+      Math.max(x.o, x.c) <= Math.max(p.o, p.c) && Math.min(x.o, x.c) >= Math.min(p.o, p.c)) {
+    add(color(x) === 1 ? 'Harami de alta' : 'Harami de baixa', color(x));
+  }
+  if (color(p) === -1 && color(x) === 1 && body(p) > a && x.c > (p.o + p.c) / 2 && x.c < p.o) add('Linha de perfuração', 1);
+  if (color(p) === 1 && color(x) === -1 && body(p) > a && x.c < (p.o + p.c) / 2 && x.c > p.o) add('Nuvem negra', -1);
+  if (color(q) === -1 && body(q) > 0.8 * a && body(p) < 0.4 * a && color(x) === 1 && x.c > (q.o + q.c) / 2) add('Estrela da manhã', 1);
+  if (color(q) === 1 && body(q) > 0.8 * a && body(p) < 0.4 * a && color(x) === -1 && x.c < (q.o + q.c) / 2) add('Estrela da noite', -1);
+  if ([q, p, x].every(k => color(k) === 1 && body(k) > 0.5 * a) && p.c > q.c && x.c > p.c) add('Três soldados brancos', 1);
+  if ([q, p, x].every(k => color(k) === -1 && body(k) > 0.5 * a) && p.c < q.c && x.c < p.c) add('Três corvos', -1);
+  if (up && Math.abs(x.h - p.h) <= 0.08 * a && color(p) === 1 && color(x) === -1) add('Pinça de topo', -1);
+  if (down && Math.abs(x.l - p.l) <= 0.08 * a && color(p) === -1 && color(x) === 1) add('Pinça de fundo', 1);
+  if (x.h < p.h && x.l > p.l) add('Inside bar', 0);
+  return out;
+}
+
+const VOTE_INFO = {
+  trend: ['Tendência (EMA 9/21/50)', 'T'],
+  structure: ['Topos e fundos', 'T'],
+  macd: ['MACD', 'T'],
+  rsi: ['RSI 14', 'R'],
+  stoch: ['Estocástico', 'R'],
+  boll: ['Bandas de Bollinger', 'R'],
+  sr: ['Suporte / resistência', 'R'],
+  fib: ['Retração de Fibonacci', 'T'],
+  pattern: ['Padrões de vela', 'P'],
+  exhaustion: ['Exaustão de sequência', 'R']
+};
+
+function analyze(candles) {
+  if (!Array.isArray(candles) || candles.length < MIN_CANDLES) return null;
+  const c = candles.slice(-60), n = c.length, x = c[n - 1], v = c.map(k => k.c);
+  const a = atr(c) || 1e-9;
+  const e9 = emaArr(v, 9), e21 = emaArr(v, 21), e50 = emaArr(v, 50);
+  const slope = (e21[n - 1] - e21[n - 6]) / a;
+  const e12 = emaArr(v, 12), e26 = emaArr(v, 26);
+  const macdLine = e12.map((y, i) => y - e26[i]), signal = emaArr(macdLine, 9);
+  const hist = macdLine[n - 1] - signal[n - 1], prevHist = macdLine[n - 2] - signal[n - 2];
+  const r = rsi(v), st = stochastic(c), bb = bollinger(v), er = efficiency(v);
+  const sw = swings(c), lv = levels(sw, a), pats = patterns(c, a);
+
+  const votes = {};
+  votes.trend = e9[n - 1] > e21[n - 1] && x.c > e50[n - 1] && slope > 0.2 ? 1
+    : e9[n - 1] < e21[n - 1] && x.c < e50[n - 1] && slope < -0.2 ? -1 : 0;
+
+  const hs = sw.filter(s => s.type === 'H').slice(-2), ls = sw.filter(s => s.type === 'L').slice(-2);
+  votes.structure = 0;
+  if (hs.length === 2 && ls.length === 2) {
+    if (hs[1].price > hs[0].price && ls[1].price > ls[0].price) votes.structure = 1;
+    if (hs[1].price < hs[0].price && ls[1].price < ls[0].price) votes.structure = -1;
+  }
+  votes.macd = hist > 0 && hist >= prevHist ? 1 : hist < 0 && hist <= prevHist ? -1 : 0;
+  votes.rsi = r < 30 ? 1 : r > 70 ? -1 : 0;
+  votes.stoch = st.k < 20 && st.k > st.d ? 1 : st.k > 80 && st.k < st.d ? -1 : 0;
+  votes.boll = x.c < bb.lo ? 1 : x.c > bb.up ? -1 : 0;
+
+  const lowerWick = Math.min(x.o, x.c) - x.l, upperWick = x.h - Math.max(x.o, x.c), body = Math.abs(x.c - x.o);
+  const support = lv.filter(l => l.price <= x.c).pop() || null;
+  const resistance = lv.find(l => l.price >= x.c) || null;
+  votes.sr = 0;
+  const broke = lv.find(l => (c[n - 2].c - l.price) * (x.c - l.price) < 0);
+  if (broke && body > 0.8 * a) votes.sr = color(x);
+  else if (support && x.l - support.price < 0.35 * a && lowerWick > body) votes.sr = 1;
+  else if (resistance && resistance.price - x.h < 0.35 * a && upperWick > body) votes.sr = -1;
+
+  let hi = -Infinity, lo = Infinity, hiI = 0, loI = 0;
+  for (let i = Math.max(0, n - 40); i < n; i++) {
+    if (c[i].h > hi) { hi = c[i].h; hiI = i; }
+    if (c[i].l < lo) { lo = c[i].l; loI = i; }
+  }
+  votes.fib = 0;
+  if (hi - lo > 3 * a) {
+    const upLeg = hiI > loI;
+    const back = upLeg ? (hi - x.c) / (hi - lo) : (x.c - lo) / (hi - lo);
+    if (back >= 0.382 && back <= 0.618 && color(x) === (upLeg ? 1 : -1)) votes.fib = upLeg ? 1 : -1;
+  }
+
+  votes.pattern = Math.sign(pats.reduce((s, p) => s + p.dir, 0));
+
+  let streak = 0;
+  for (let i = n - 1; i >= 0 && color(c[i]) === color(x) && color(x) !== 0; i--) streak++;
+  const stretched = Math.abs(x.c - e9[n - 1]) / a;
+  votes.exhaustion = streak >= 4 || (streak >= 3 && stretched > 1.2) ? -color(x) : 0;
+
+  const regime = er > 0.35 ? 'Tendência' : 'Lateral';
+  let num = 0, den = 0, up = 0, dn = 0;
+  for (const [key, [, family]] of Object.entries(VOTE_INFO)) {
+    const w = family === 'P' ? 0.8 : (family === 'T') === (regime === 'Tendência') ? 1 : 0.4;
+    den += w;
+    num += w * votes[key];
+    if (votes[key] > 0) up++;
+    if (votes[key] < 0) dn++;
+  }
+
+  const body1 = k => clip((k.c - k.o) / a);
+  const features = [
+    ...Object.keys(VOTE_INFO).map(k => votes[k]),
+    body1(x), body1(c[n - 2]), body1(c[n - 3]),
+    clip((x.c - c[n - 4].c) / a), clip((x.c - c[n - 11].c) / a),
+    (r - 50) / 50, clip(bb.pb - 0.5, -1.5, 1.5), clip((x.c - e21[n - 1]) / a),
+    clip(upperWick / a, 0, 3), clip(lowerWick / a, 0, 3), er, clip(streak * color(x) / 4, -2, 2),
+    (st.k - 50) / 50, clip(hist / a), clip(slope)
+  ];
+
+  return {
+    votes, features, score: num / den, up, down: dn, regime, er, atr: a, rsi: r,
+    patterns: pats, support, resistance, streak: streak * color(x)
+  };
+}
+
+/* model: {weights:[bias,...], threshold} treinado no backtest. Sem modelo, usa a votação. */
+function decide(analysis, model) {
+  if (!analysis) return { side: 'AGUARDAR', p: 0.5, reason: 'Velas insuficientes' };
+  if (model) {
+    let z = model.weights[0];
+    analysis.features.forEach((f, i) => { z += model.weights[i + 1] * f; });
+    const p = 1 / (1 + Math.exp(-clip(z, -30, 30)));
+    const side = p >= 0.5 + model.threshold ? 'CALL' : p <= 0.5 - model.threshold ? 'PUT' : 'AGUARDAR';
+    return { side, p };
+  }
+  const side = analysis.score >= 0.2 ? 'CALL' : analysis.score <= -0.2 ? 'PUT' : 'AGUARDAR';
+  return { side, p: 0.5 + analysis.score / 2 };
+}
+
+const api = { analyze, decide, atr, rsi, emaArr, bollinger, stochastic, swings, patterns, color, VOTE_INFO, MIN_CANDLES };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.NexusEngine = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>/* NexusAI Robô — leitura das velas a partir da imagem do gráfico (pixels RGBA).
+   Devolve velas em unidades de pixel: preço = altura - y. Nada sai do computador. */
+(function (root) {
+'use strict';
+
+function classify(data, width, height, custom) {
+  const cls = new Uint8Array(width * height);
+  for (let i = 0; i < width * height; i++) {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    if (custom) { // cores calibradas pelo usuário (clique numa vela de cada cor)
+      const du = (r - custom.up[0]) ** 2 + (g - custom.up[1]) ** 2 + (b - custom.up[2]) ** 2;
+      const dd = (r - custom.down[0]) ** 2 + (g - custom.down[1]) ** 2 + (b - custom.down[2]) ** 2;
+      if (Math.min(du, dd) < 3600) cls[i] = du <= dd ? 1 : 2;
+      continue;
+    }
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (max < 90 || d < 0.45 * max) continue;
+    let h = max === r ? 60 * ((g - b) / d) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+    if (h < 0) h += 360;
+    if (h >= 75 && h <= 185) cls[i] = 1;        // verde
+    else if (h <= 35 || h >= 340) cls[i] = 2;   // vermelho / laranja
+  }
+  return cls;
+}
+
+/* Remove linhas horizontais finas (linha de preço, linha da entrada). */
+function removeLines(cls, width, height) {
+  const thin = new Uint8Array(width * height);
+  for (let x = 0; x < width; x++) {
+    let y = 0;
+    while (y < height) {
+      const c = cls[y * width + x];
+      if (!c) { y++; continue; }
+      let e = y + 1;
+      while (e < height && cls[e * width + x] === c) e++;
+      if (e - y <= 3) for (let k = y; k < e; k++) thin[k * width + x] = 1;
+      y = e;
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    let count = 0;
+    for (let x = 0; x < width; x++) count += thin[y * width + x];
+    if (count > 0.25 * width) for (let x = 0; x < width; x++) if (thin[y * width + x]) cls[y * width + x] = 0;
+  }
+}
+
+const median = a => {
+  const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+  return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0;
+};
+
+function segments(cls, width, height) {
+  const cols = [];
+  for (let x = 0; x < width; x++) {
+    let g = 0, r = 0;
+    for (let y = 0; y < height; y++) { const c = cls[y * width + x]; if (c === 1) g++; else if (c === 2) r++; }
+    if (!g && !r) { cols.push(null); continue; }
+    const want = g >= r ? 1 : 2;
+    let top = -1, bottom = -1;
+    for (let y = 0; y < height; y++) if (cls[y * width + x] === want) { if (top < 0) top = y; bottom = y; }
+    cols.push({ x, cls: want, top, bottom });
+  }
+  const out = [];
+  let cur = [];
+  for (let x = 0; x <= width; x++) {
+    const col = cols[x];
+    if (cur.length && (!col || col.cls !== cur[0].cls)) { out.push(cur); cur = []; }
+    if (col) cur.push(col);
+  }
+  return out;
+}
+
+function extractCandles(img, opts = {}) {
+  const { width, height, data } = img;
+  const cls = classify(data, width, height, opts.colors);
+  removeLines(cls, width, height);
+  let segs = segments(cls, width, height);
+  if (!segs.length) return fail('Nenhuma vela verde ou vermelha encontrada');
+
+  const widths = segs.filter(s => s.length >= 2).map(s => s.length);
+  const W = widths.length ? median(widths) : 1;
+  const parts = [];
+  for (const s of segs) {
+    if (s.length > 4 * W && W > 2) continue;               // etiqueta ou ícone largo
+    if (s.length < 0.5 * W) {                              // só um pavio: doji cujo corpo coincidiu com uma linha
+      const tall = Math.max(...s.map(c => c.bottom)) - Math.min(...s.map(c => c.top)) >= 4;
+      if (s.length <= 2 && tall) { s.wickOnly = true; parts.push(s); }
+      continue;
+    }
+    const k = s.length > 1.6 * W ? Math.round(s.length / W) : 1;  // velas coladas da mesma cor
+    for (let i = 0; i < k; i++) {
+      parts.push(s.slice(Math.round(i * s.length / k), Math.round((i + 1) * s.length / k)));
+    }
+  }
+
+  const candles = [];
+  for (const s of parts) {
+    const bodyTop = Math.round(median(s.map(c => c.top)));
+    const bodyBottom = Math.round(median(s.map(c => c.bottom))) + 1;
+    const wickTop = Math.min(...s.map(c => c.top));
+    const wickBottom = Math.max(...s.map(c => c.bottom)) + 1;
+    const up = s[0].cls === 1, size = bodyBottom - bodyTop;
+    const high = height - bodyTop, low = height - bodyBottom;
+    let o = up ? low : high, c = up ? high : low;
+    if (size <= 1) o = c = (high + low) / 2;               // doji
+    const h = height - wickTop, l = height - wickBottom;
+    if (s.wickOnly) {                                       // abre e fecha perto do fechamento anterior
+      const prev = candles.length ? candles[candles.length - 1].c : (h + l) / 2;
+      o = c = Math.min(h, Math.max(l, prev));
+    }
+    candles.push({ o, c, h, l, x: (s[0].x + s[s.length - 1].x) / 2 });
+  }
+
+  return { candles, quality: quality(candles), bodyWidth: W };
+}
+
+function fail(reason) {
+  return { candles: [], quality: { ok: false, reason, count: 0 }, bodyWidth: 0 };
+}
+
+/* Controle de qualidade: recusa leitura que não se parece com um gráfico de velas. */
+function quality(c) {
+  const count = c.length;
+  if (count < 30) return { ok: false, count, reason: `Só ${count} velas lidas. Diminua o zoom ou selecione uma área maior (mínimo 30).` };
+  const gaps = c.slice(1).map((k, i) => k.x - c[i].x), pitch = median(gaps);
+  const regular = gaps.filter(g => g > 0.7 * pitch && g < 1.3 * pitch).length / gaps.length;
+  if (regular < 0.85) return { ok: false, count, reason: 'Velas com espaçamento irregular: há algo na frente do gráfico ou a área pegou outros elementos.' };
+  const size = median(c.map(k => k.h - k.l)) || 1;
+  const continuity = median(c.slice(1).map((k, i) => Math.abs(k.o - c[i].c))) / size;
+  if (continuity > 0.45) return { ok: false, count, reason: 'A abertura das velas não bate com o fechamento anterior. Confira se o gráfico está em modo VELAS.' };
+  return { ok: true, count, regular, continuity, reason: '' };
+}
+
+/* Quantas velas o gráfico andou entre duas leituras (0, 1, 2...); -1 se não der para saber. */
+function shiftBetween(prev, cur) {
+  if (!prev || !cur || prev.length < 10 || cur.length < 10) return -1;
+  const sig = list => {
+    const scale = median(list.map(k => Math.abs(k.c - k.o))) || 1;
+    return list.map(k => ({ d: Math.sign(k.c - k.o), b: (k.c - k.o) / scale }));
+  };
+  const a = sig(prev), b = sig(cur);
+  let best = -1, bestErr = Infinity;
+  for (let s = 0; s <= 3; s++) {
+    let err = 0, m = 0;
+    for (let k = 2; k <= 21; k++) {            // compara só velas já fechadas na leitura anterior
+      const x = a[a.length - k], y = b[b.length - k - s];
+      if (!x || !y) break;
+      err += (x.d !== y.d && Math.abs(x.b - y.b) > 0.5 ? 2 : 0) + Math.min(2, Math.abs(x.b - y.b));
+      m++;
+    }
+    if (m >= 8 && err / m < bestErr) { bestErr = err / m; best = s; }
+  }
+  return bestErr < 0.5 ? best : -1;
+}
+
+const api = { extractCandles, classify, shiftBetween };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.NexusVision = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>'use strict';
+(function () {
+const E = window.NexusEngine, V = window.NexusVision, STATS = window.NEXUS_STATS;
+const $ = id => document.getElementById(id);
+const el = {};
+['capture', 'demo', 'mode', 'tf', 'asset', 'payout', 'maxStreak', 'maxDay', 'offset', 'sound', 'hint', 'stage', 'preview', 'selection',
+  'calibrate', 'float', 'home', 'panel', 'pAsset', 'pClock', 'pTitle', 'pSignal', 'pDetail', 'pBar', 'pWin', 'pLoss', 'pRate',
+  'pStatus', 'resume', 'summary', 'votes', 'export', 'clear', 'log', 'stats', 'patterns', 'dataInfo', 'range', 'install'
+].forEach(id => { el[id] = $(id); });
+
+const TF = { M1: 60, M5: 300, M15: 900, H1: 3600 };
+const WINDOW = { M1: 10, M5: 30, M15: 60, H1: 120 };   // segundos em que a entrada ainda vale
+const video = document.createElement('video');
+video.muted = true; video.playsInline = true;
+const grab = document.createElement('canvas');
+
+let stream = null, rect = null, colors = null, picking = null, demo = null, audio = null, pip = null;
+let last = null;        // última leitura boa {candles, at}
+let signal = null;      // sinal da vela atual {id, side, p, entryUntil}
+let history = load('nexus-robo-history', []);
+let resumedAt = load('nexus-robo-resumed', 0);
+
+function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* armazenamento bloqueado */ } }
+
+const pct = x => (100 * x).toFixed(1).replace('.', ',') + '%';
+const seconds = () => (demo ? demo.seconds : TF[el.tf.value]);
+const now = () => Date.now() / 1000 + (demo ? 0 : Number(el.offset.value) || 0);
+const breakEven = () => 1 / (1 + (Number(el.payout.value) || 80) / 100);
+const clock = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+/* ---------- captura e seleção da área ---------- */
+async function capture() {
+  if (!navigator.mediaDevices?.getDisplayMedia) return hint('Este navegador não captura a tela. Use Chrome ou Edge no computador.');
+  try {
+    const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 8, cursor: 'never' }, audio: false });
+    stopDemo();
+    await useStream(s);
+    rect = null; el.selection.style.display = 'none';
+    hint('Agora arraste um retângulo só em volta das velas (sem a escala de preços, botões ou robôs).');
+  } catch (e) { hint('Captura cancelada ou bloqueada: ' + e.message); }
+}
+async function useStream(s) {
+  stream?.getTracks().forEach(t => t.stop());
+  stream = s; video.srcObject = s; last = null; signal = null;
+  await video.play();
+  s.getVideoTracks()[0].addEventListener('ended', () => { if (stream === s) { stream = null; hint('Captura encerrada.'); } });
+  el.stage.hidden = false; el.calibrate.disabled = false;
+  drawPreview();
+}
+function drawPreview() {
+  if (!stream || !video.videoWidth) return;
+  const c = el.preview;
+  if (c.width !== video.videoWidth || c.height !== video.videoHeight) { c.width = video.videoWidth; c.height = video.videoHeight; }
+  c.getContext('2d').drawImage(video, 0, 0);
+  if (rect) Object.assign(el.selection.style, {
+    display: 'block', left: rect.x * 100 + '%', top: rect.y * 100 + '%', width: rect.w * 100 + '%', height: rect.h * 100 + '%'
+  });
+}
+const pos = e => {
+  const r = el.preview.getBoundingClientRect();
+  return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+};
+let drag = null;
+el.preview.addEventListener('pointerdown', e => {
+  if (picking) return pickColor(pos(e));
+  drag = pos(e); el.preview.setPointerCapture(e.pointerId);
+});
+el.preview.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = pos(e);
+  rect = { x: Math.min(p.x, drag.x), y: Math.min(p.y, drag.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) };
+  drawPreview();
+});
+el.preview.addEventListener('pointerup', () => {
+  if (!drag) return;
+  drag = null; last = null; signal = null;
+  if (rect && rect.w > 0.05 && rect.h > 0.05) hint('Área marcada. Abra o painel flutuante e deixe o gráfico visível (não minimize a corretora).');
+  else { rect = null; el.selection.style.display = 'none'; }
+});
+function pickColor(p) {
+  const c = el.preview, d = c.getContext('2d').getImageData(Math.round(p.x * (c.width - 1)), Math.round(p.y * (c.height - 1)), 1, 1).data;
+  picking.push([d[0], d[1], d[2]]);
+  if (picking.length === 1) return hint('Agora clique no corpo de uma vela de BAIXA.');
+  colors = { up: picking[0], down: picking[1] }; picking = null; last = null;
+  hint('Cores calibradas.');
+}
+
+function read() {
+  if (!stream || !rect || !video.videoWidth) return null;
+  const W = video.videoWidth, H = video.videoHeight;
+  const w = Math.max(1, Math.round(rect.w * W)), h = Math.max(1, Math.round(rect.h * H));
+  grab.width = w; grab.height = h;
+  const ctx = grab.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(video, Math.round(rect.x * W), Math.round(rect.y * H), w, h, 0, 0, w, h);
+  return V.extractCandles(ctx.getImageData(0, 0, w, h), { colors });
+}
+
+/* ---------- sinais, resultado e limites ---------- */
+const today = t => new Date(t).toDateString();
+function limits() {
+  const done = history.filter(t => !t.demo === !demo && t.result && t.result !== 'EMPATE');
+  let streak = 0;
+  for (let i = done.length - 1; i >= 0 && done[i].result === 'LOSS' && done[i].at > resumedAt; i--) streak++;
+  const day = done.filter(t => today(t.at) === today(Date.now()) && t.result === 'LOSS').length;
+  if (day >= Number(el.maxDay.value)) return { day: true, text: `Limite de ${day} perdas hoje. Pare por hoje.` };
+  if (streak >= Number(el.maxStreak.value)) return { day: false, text: `${streak} perdas seguidas. Faça uma pausa.` };
+  return null;
+}
+function beep(side) {
+  if (el.sound.value !== '1' || !audio) return;
+  (side === 'CALL' ? [660, 990] : [660, 440]).forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f; g.gain.value = 0.12;
+    o.connect(g).connect(audio.destination);
+    o.start(audio.currentTime + i * 0.16); o.stop(audio.currentTime + i * 0.16 + 0.14);
+  });
+}
+const model = () => (demo ? null : STATS?.timeframes?.[el.tf.value]?.model || null);
+const always = () => el.mode.value === 'sempre';
+/* No modo "sempre", AGUARDAR vira o lado mais provável. */
+function decide(candles) {
+  const d = E.decide(E.analyze(candles), model());
+  return always() && d.side === 'AGUARDAR' ? { side: d.p >= 0.5 ? 'CALL' : 'PUT', p: d.p } : d;
+}
+
+/* Chamado quando uma vela nova aparece no gráfico. */
+function newCandle(candles, id) {
+  const closed = candles.slice(0, -1);
+  const open = history.find(t => !t.result && t.id === id - 1 && t.tf === el.tf.value && !t.demo === !demo);
+  if (open) {
+    const c = E.color(closed[closed.length - 1]);
+    open.result = !c ? 'EMPATE' : (c > 0) === (open.side === 'CALL') ? 'WIN' : 'LOSS';
+  }
+  const d = decide(closed);
+  signal = { id, side: d.side, p: d.p, entryUntil: id * seconds() + (demo ? 4 : WINDOW[el.tf.value]) };
+  if (d.side !== 'AGUARDAR' && !limits()) {
+    history.push({ id, tf: el.tf.value, asset: el.asset.value, side: d.side, at: Date.now(), demo: !!demo });
+    history = history.slice(-500);
+    beep(d.side);
+  }
+  save('nexus-robo-history', history);
+  renderLog();
+}
+
+/* ---------- ciclo ---------- */
+function tick() {
+  demo?.draw();
+  drawPreview();
+  const s = seconds(), t = now(), id = Math.floor(t / s), elapsed = t - id * s, left = s - elapsed;
+  el.pAsset.textContent = demo ? 'DEMONSTRAÇÃO · dados inventados' : `${el.asset.value} · ${el.tf.value}`;
+  el.pClock.textContent = clock(left);
+  el.pBar.firstElementChild.style.width = (100 * elapsed / s) + '%';
+  renderRate();
+
+  const r = read();
+  if (!r) return show('AGUARDAR', 'AGUARDANDO GRÁFICO', stream ? 'Marque a área das velas.' : 'Capture a janela da corretora.', '');
+  if (!r.quality.ok) return show('AGUARDAR', 'SEM LEITURA', r.quality.reason, '');
+
+  const cur = { candles: r.candles, id };
+  if (last) {
+    // O gráfico diz quando nasce a vela; o relógio confirma que é a hora certa (tolera alguns segundos de diferença).
+    const moved = V.shiftBetween(last.candles, cur.candles);
+    const boundary = Math.round(t / s), nearTurn = Math.abs(t - boundary * s) <= Math.min(8, s * 0.3);
+    if (moved === 1 && nearTurn && last.id === boundary - 1) { cur.id = boundary; newCandle(cur.candles, boundary); }
+    else if (moved === 0) {
+      if (last.id === id - 1 && elapsed <= Math.min(8, s * 0.3)) return;   // vela nova ainda não apareceu
+      cur.id = Math.max(last.id, id);
+    } else signal = null;                                                  // gráfico rolado, zoom ou troca de ativo
+  }
+  last = cur;
+  const status = `${r.candles.length} velas lidas`;
+  const preview = decide(cur.candles);
+  renderAnalysis(cur.candles);
+
+  const stop = limits();
+  el.resume.hidden = !stop || stop.day;
+  if (stop) return show('AGUARDAR', 'PAUSA DE PROTEÇÃO', stop.text, status);
+
+  if (signal && signal.id === cur.id && t <= signal.entryUntil) {
+    const lean = signal.side === 'AGUARDAR' ? `Sem vantagem nesta vela. Inclinação fraca: ${signal.p >= 0.5 ? 'CALL' : 'PUT'}.`
+      : `Entrada na vela que abriu agora. Estimativa: ${pct(signal.side === 'CALL' ? signal.p : 1 - signal.p)}. Vale por ${Math.ceil(signal.entryUntil - t)}s.`;
+    return show(signal.side, 'VELA ATUAL', lean, status);
+  }
+  const p = preview.side === 'PUT' ? 1 - preview.p : preview.p;
+  const lean = preview.side === 'AGUARDAR' ? `Inclinação fraca: ${preview.p >= 0.5 ? 'CALL' : 'PUT'}. Espere a vela fechar.`
+    : `Prévia (pode mudar até fechar). Estimativa: ${pct(p)}.`;
+  show(preview.side, 'PRÉVIA DA PRÓXIMA VELA', lean, status);
+}
+
+/* ---------- telas ---------- */
+function hint(t) { el.hint.textContent = t; }
+function show(side, title, detail, status) {
+  el.panel.dataset.side = side;
+  el.pSignal.textContent = side === 'CALL' ? 'CALL ▲' : side === 'PUT' ? 'PUT ▼' : 'AGUARDAR';
+  el.pSignal.className = side === 'CALL' ? 'up' : side === 'PUT' ? 'down' : 'wait';
+  el.pTitle.textContent = title; el.pDetail.textContent = detail;
+  el.pStatus.textContent = status + (/OTC/i.test(el.asset.value) && !demo ? ' · OTC não foi testado' : '');
+}
+function renderRate() {
+  const s = STATS?.timeframes?.[el.tf.value];
+  const measured = s && (always() ? s.all : s.test);
+  el.pRate.textContent = demo ? 'Demonstração: não mede acerto.'
+    : measured ? `Acerto medido ${el.tf.value}: ${pct(measured.rate)} · para empatar: ${pct(breakEven())}` : '';
+}
+function row(cells, cls) {
+  const tr = document.createElement('tr');
+  cells.forEach((c, i) => { const td = document.createElement('td'); td.textContent = c; if (cls?.[i]) td.className = cls[i]; tr.append(td); });
+  return tr;
+}
+function renderAnalysis(candles) {
+  const a = E.analyze(candles.slice(0, -1));
+  if (!a) return;
+  el.summary.textContent = `Mercado: ${a.regime} · RSI ${a.rsi.toFixed(0)} · ${a.up} métodos para CALL, ${a.down} para PUT · ` +
+    `Padrões: ${a.patterns.map(p => p.name).join(', ') || 'nenhum'} · Suporte ${a.support ? 'com ' + a.support.touches + ' toques' : 'não visto'} · ` +
+    `Resistência ${a.resistance ? 'com ' + a.resistance.touches + ' toques' : 'não vista'}`;
+  el.votes.replaceChildren(...Object.entries(E.VOTE_INFO).map(([k, [name]]) => {
+    const v = a.votes[k];
+    return row([name, v > 0 ? 'CALL' : v < 0 ? 'PUT' : 'neutro'], [null, v > 0 ? 'up' : v < 0 ? 'down' : 'muted']);
+  }));
+}
+function renderLog() {
+  const list = history.filter(t => !t.demo === !demo);
+  el.pWin.textContent = list.filter(t => t.result === 'WIN' && today(t.at) === today(Date.now())).length;
+  el.pLoss.textContent = list.filter(t => t.result === 'LOSS' && today(t.at) === today(Date.now())).length;
+  el.log.replaceChildren(...list.slice(-30).reverse().map(t => row(
+    [new Date(t.at).toLocaleTimeString('pt-BR'), t.demo ? 'demonstração' : t.asset, t.tf, t.side,
+      t.result || (Date.now() - t.at > 2000 * TF[t.tf] ? 'não lido' : 'em aberto')],
+    [null, null, null, t.side === 'CALL' ? 'up' : 'down', t.result === 'WIN' ? 'up' : t.result === 'LOSS' ? 'down' : 'muted'])));
+}
+function renderStats() {
+  if (!STATS) return;
+  const tfs = Object.entries(STATS.timeframes);
+  const rates = tfs.flatMap(([, s]) => [s.test.rate, s.all.rate]);
+  el.range.textContent = `${pct(Math.min(...rates))} e ${pct(Math.max(...rates))}`;
+  el.dataInfo.textContent = 'Teste em velas que o modelo não viu no treino. Dados: ' +
+    STATS.data.filter(d => d.tf === 'M1').map(d => `${d.name} de ${d.from} a ${d.to}`).join('; ') + '. Não são os preços da IQ Option.';
+  const need = breakEven();
+  el.stats.replaceChildren(...tfs.map(([tf, s]) => {
+    const [lo, hi] = s.test.ci;
+    const verdict = lo > need ? 'Acima do empate no teste' : s.test.rate > need ? 'Sem prova de vantagem' : 'Perde no longo prazo';
+    return row([tf, pct(s.test.rate), `${pct(lo)} a ${pct(hi)}`, s.test.n.toLocaleString('pt-BR'), pct(s.test.coverage), pct(s.all.rate), verdict],
+      [null, null, null, null, null, null, lo > need ? 'up' : s.test.rate > need ? 'wait' : 'down']);
+  }));
+  el.patterns.replaceChildren(...tfs.flatMap(([tf, s]) => s.patterns.map(p =>
+    row([tf, p.name, pct(p.rate), `${pct(p.ci[0])} a ${pct(p.ci[1])}`, p.n.toLocaleString('pt-BR')]))));
+}
+
+/* ---------- painel flutuante ---------- */
+async function float() {
+  if (!('documentPictureInPicture' in window)) return hint('O painel por cima precisa do Chrome ou Edge atualizado no computador.');
+  if (pip) return pip.focus();
+  try {
+    pip = await window.documentPictureInPicture.requestWindow({ width: 320, height: 390 });
+  } catch (e) { return hint('Não foi possível abrir o painel: ' + e.message); }
+  const style = pip.document.createElement('style');
+  style.textContent = $('css').textContent;
+  pip.document.head.append(style);
+  pip.document.body.className = 'pip';
+  pip.document.body.append(el.panel);
+  pip.addEventListener('pagehide', () => { el.home.append(el.panel); pip = null; });
+}
+
+/* ---------- demonstração com gráfico inventado ---------- */
+function makeDemo() {
+  const c = document.createElement('canvas');
+  c.width = 900; c.height = 420;
+  const step = 10, candles = [];
+  let price = 100, id = Math.floor(Date.now() / 1000 / step);
+  const rnd = () => Math.random() - 0.5;
+  const add = () => candles.push({ o: price, h: price, l: price, c: price });
+  const move = k => { price += rnd() * k; const x = candles[candles.length - 1]; x.c = price; x.h = Math.max(x.h, price); x.l = Math.min(x.l, price); };
+  for (let i = 0; i < 60; i++) { add(); for (let j = 0; j < 12; j++) move(0.7); }
+  const d = {
+    seconds: step, canvas: c,
+    draw() {
+      const nowId = Math.floor(Date.now() / 1000 / step);
+      if (nowId !== id) { id = nowId; add(); candles.shift(); }
+      move(0.5);
+      const g = c.getContext('2d');
+      g.fillStyle = '#1c1f2b'; g.fillRect(0, 0, c.width, c.height);
+      const hi = Math.max(...candles.map(k => k.h)), lo = Math.min(...candles.map(k => k.l));
+      const Y = v => Math.round(15 + (hi - v) / (hi - lo || 1) * (c.height - 30));
+      candles.forEach((k, i) => {
+        const x = 20 + i * 14;
+        g.fillStyle = k.c >= k.o ? '#3ab25c' : '#eb3e2d';
+        g.fillRect(x + 4, Y(k.h), 1, Math.max(1, Y(k.l) - Y(k.h)));
+        g.fillRect(x, Y(Math.max(k.o, k.c)), 9, Math.max(1, Y(Math.min(k.o, k.c)) - Y(Math.max(k.o, k.c))));
+      });
+    }
+  };
+  d.draw();
+  return d;
+}
+function stopDemo() {
+  if (!demo) return;
+  demo = null; el.demo.textContent = 'Ver demonstração';
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null; rect = null; last = null; signal = null;
+  el.stage.hidden = true; el.selection.style.display = 'none';
+  renderLog();
+}
+async function toggleDemo() {
+  if (demo) { stopDemo(); return hint('Demonstração encerrada.'); }
+  demo = makeDemo();
+  history = history.filter(t => !t.demo);
+  await useStream(demo.canvas.captureStream(8));
+  rect = { x: 0, y: 0, w: 1, h: 1 };
+  el.demo.textContent = 'Sair da demonstração';
+  hint('Demonstração com preços inventados e velas de 10 segundos.');
+  renderLog();
+}
+
+/* ---------- ligações ---------- */
+const wake = () => { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); };
+el.capture.onclick = () => { wake(); capture(); };
+el.demo.onclick = () => { wake(); toggleDemo(); };
+el.float.onclick = () => { wake(); float(); };
+el.calibrate.onclick = () => { picking = []; hint('Clique no corpo de uma vela de ALTA na imagem abaixo.'); };
+el.resume.onclick = () => { resumedAt = Date.now(); save('nexus-robo-resumed', resumedAt); };
+el.tf.onchange = () => { last = null; signal = null; };
+el.asset.onchange = () => { last = null; signal = null; };
+el.payout.oninput = () => { renderStats(); renderRate(); };
+el.mode.onchange = () => { signal = null; renderRate(); };
+el.clear.onclick = () => { if (confirm('Apagar todo o histórico de sinais?')) { history = []; save('nexus-robo-history', history); renderLog(); } };
+el.export.onclick = () => {
+  const csv = 'data_hora;ativo;tempo;sinal;resultado\n' + history.filter(t => !t.demo)
+    .map(t => [new Date(t.at).toISOString(), t.asset.replace(/[;\n=+@]/g, ' '), t.tf, t.side, t.result || ''].join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+  a.download = 'nexus-sinais.csv'; a.click(); URL.revokeObjectURL(a.href);
+};
+
+let installEvent = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; el.install.hidden = false; });
+el.install.onclick = () => installEvent?.prompt();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* O relógio roda num Worker para não desacelerar quando a aba fica atrás da corretora. */
+let timer;
+try {
+  timer = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),400)'], { type: 'text/javascript' })));
+  timer.onmessage = tick;
+} catch { setInterval(tick, 400); }
+
+renderStats(); renderLog(); renderRate();
+})();
+</script>
+</body>
+</html>
