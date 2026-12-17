@@ -10,7 +10,7 @@ npm test
 npm start
 ```
 
-No Windows, npm run dist -- --publish never produz o instalador. O workflow gera também ZIP portátil e SHA-256. O usuário do aplicativo instalado não precisa de Node ou Python.
+No Windows, o workflow monta o ZIP portátil e o instalador com scripts/build-portable.ps1 e scripts/build-installer.ps1 (Inno Setup). A antiga rota electron-builder foi removida porque suas dependências não passavam na auditoria. O usuário do aplicativo instalado não precisa de Node ou Python.
 
 ## Usar a prévia
 
