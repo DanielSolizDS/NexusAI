@@ -1,79 +1,154 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NexusAI | Controle virtual</title><style>body{background:#0b121d;color:#eef4fa;font:16px system-ui;max-width:950px;margin:auto;padding:24px}button,select,input{padding:12px;margin:5px;border-radius:8px}button{cursor:pointer}article{background:#152333;padding:16px;margin:12px 0;border-radius:12px}a{color:#9bc4ff}pre{white-space:pre-wrap}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:16px 0}.metric{background:#152333;padding:14px;border:1px solid #32465c;border-radius:12px}.metric small{display:block;color:#afc0d3}.metric strong{display:block;font-size:1.45rem;margin-top:6px;font-variant-numeric:tabular-nums}.win{color:#7de5b4}.loss{color:#ff9c9c} 
-:root{color-scheme:dark;--cyan:#62e9ff;--muted:#97a9bf;--panel:#111d30}*{box-sizing:border-box}body{max-width:1440px;padding:clamp(14px,3vw,36px);background:radial-gradient(ellipse at 80% 0,#183149 0,transparent 45%),#080f1b;color:#e8f1ff}a{color:var(--cyan)}h1{font-size:clamp(24px,4vw,38px);letter-spacing:-.035em}button,select,input{background:#14273e;color:#edf6ff;border:1px solid #344d65;font:inherit;max-width:100%}button:hover{border-color:var(--cyan)}button:disabled{opacity:.45;cursor:default}#auto{background:#12556b;border-color:#53dced;font-weight:700}#stop{border-color:#9d616e}article,.metric,.market-panel,.robot-panel{background:linear-gradient(145deg,#142337,#0d1727);border:1px solid #263b52;border-radius:16px} .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,280px);gap:14px;margin:18px 0}.market-panel,.robot-panel{padding:16px;min-width:0}.market-panel h2,.robot-panel h2{font-size:18px;margin:0 0 12px}.robot-panel{text-align:center}.robot-panel svg{width:100%;max-width:185px;height:auto;filter:drop-shadow(0 0 12px #26a8c04a)}.robot-panel .orbit{transform-origin:100px 100px;animation:spin 12s linear infinite;animation-play-state:paused}.robot-panel .scan{animation:scan 2.8s ease-in-out infinite;animation-play-state:paused}.robot-panel[data-active="true"] .orbit,.robot-panel[data-active="true"] .scan{animation-play-state:running}@keyframes spin{to{transform:rotate(360deg)}}@keyframes scan{0%,100%{opacity:.3}50%{opacity:1}}@media(prefers-reduced-motion:reduce){.robot-panel *{animation:none!important}}#marketChart{display:block;width:100%;height:auto;min-height:180px;background:#0a1321;border-radius:10px}.chart-meta{color:var(--muted);font-size:13px;min-height:2.7em}.robot-state{color:var(--cyan);font-weight:700;overflow-wrap:anywhere}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:12px}#status,#analysis,pre{overflow-wrap:anywhere}.metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}@media(max-width:700px){.workspace{grid-template-columns:1fr}.robot-panel svg{max-width:115px}.robot-panel{order:-1}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric strong{font-size:1.15rem}}
-</style><a href="robo/">Robô CALL/PUT sobre a corretora</a> · <a href="live-market.html">Gráfico ao vivo separado</a> · <a href="research.html">Scanner de pesquisa</a><h1>NEXUS AI <span style="color:#62e9ff">/</span> Terminal Forex</h1><p>Simulação direcional com preços públicos de referência. Não envia ordens, não usa dinheiro real. Entradas e saídas são idealizadas, sem custos ou garantia de execução. Automação exige concordância técnica entre quatro períodos. Filtro automático de notícias ainda não integrado.</p><article aria-label="Contexto econômico"><strong>Calendário econômico e notícias</strong><p>Consulte o <a href="https://tradersview.deriv.com/" target="_blank" rel="noopener noreferrer">TradersView da Deriv</a> antes dos testes. Consulta externa manual; indisponibilidade de eventos não significa ausência de notícias. O robô ainda não utiliza esses eventos para filtrar entradas.</p></article><label>Ativo <select id="symbol"><option>frxEURUSD</option><option>frxGBPUSD</option><option>frxUSDJPY</option></select></label><label>Período <select id="period"><option value="60">M1</option><option value="300">M5</option><option value="900">M15</option><option value="3600">H1</option></select></label><label>App ID <input id="app" value="1089"></label><div><button id="manual">Manual</button><button id="auto">Automático virtual</button><button id="stop">Parar novas entradas</button><button id="up">Alta virtual</button><button id="down">Baixa virtual</button><button id="exit">Encerrar virtualmente</button></div><section class="workspace"><section class="market-panel"><h2>Mercado Forex · Deriv</h2><p id="chartMeta" class="chart-meta" role="status">Aguardando dados da corretora.</p><svg id="marketChart" viewBox="0 0 900 440" role="img" aria-label="Candlesticks da Deriv e marcações das operações simuladas"></svg><div class="legend"><span>▲ Alta virtual</span><span>▼ Baixa virtual</span><span style="color:#75e5b1">● Vitória</span><span style="color:#ff929e">● Derrota</span><span>○ Empate</span><span>Somente velas fechadas</span></div></section><section class="robot-panel" id="robotPanel" data-active="false"><h2>NEXUS · Núcleo de análise</h2><svg viewBox="0 0 200 200" role="img" aria-label="Avatar animado de um robô futurista"><circle cx="100" cy="100" r="91" stroke="#29465d" fill="#0a1424"/><g class="orbit" fill="none" stroke="#62e9ff" stroke-width="2"><circle cx="100" cy="100" r="85" stroke-dasharray="36 12 5 15" opacity=".65"/><circle cx="100" cy="100" r="74" stroke-dasharray="3 10" opacity=".35"/></g><path d="M65 147L47 166H153L135 147" fill="#20394f" stroke="#5699af"/><path d="M100 45V30M95 29H105" stroke="#62e9ff" stroke-width="3"/><path d="M49 70L69 52H131L151 70V119L130 139H70L49 119Z" fill="#213c54" stroke="#77d6ed" stroke-width="2"/><path d="M59 80L70 70H130L141 80V110L130 121H70L59 110Z" fill="#070f1b" stroke="#477d96"/><g class="scan" fill="#62e9ff"><rect x="74" y="85" width="18" height="8" rx="4"/><rect x="108" y="85" width="18" height="8" rx="4"/><path d="M85 107H115V110H85Z"/></g><path d="M39 83H49V110H39ZM151 83H161V110H151Z" fill="#39627a"/></svg><p class="robot-state" id="robotState" role="status">Em espera</p><p class="chart-meta">Avatar de interface. O motor de análise é experimental e não executa ordens reais.</p></section></section><article id="status" role="status">Parado</article><p id="storageStatus" class="chart-meta" role="status">Histórico local: verificando armazenamento.</p><p class="chart-meta">O robô simulado só funciona com esta página aberta. Ao recarregar, novas entradas permanecem paradas; uma posição virtual anterior pode ser acompanhada até o fechamento. Use apenas uma aba do terminal.</p><section class="metrics" aria-label="Resultados da simulação"><div class="metric"><small>Saldo virtual</small><strong id="cash"></strong></div><div class="metric"><small>Vitórias (pontos)</small><strong class="win" id="wins"></strong></div><div class="metric"><small>Derrotas (pontos)</small><strong class="loss" id="losses"></strong></div><div class="metric"><small>Empates</small><strong id="ties"></strong></div><div class="metric"><small>Ganhos acumulados</small><strong class="win" id="grossWin"></strong></div><div class="metric"><small>Perdas acumuladas</small><strong class="loss" id="grossLoss"></strong></div><div class="metric"><small>Resultado líquido</small><strong id="net"></strong></div><div class="metric"><small>Assertividade (sem empates)</small><strong id="accuracy"></strong></div><div class="metric"><small>Operações concluídas</small><strong id="total"></strong></div><div class="metric"><small>Saldo Deriv</small><strong style="font-size:1rem">Não conectado</strong></div></section><article id="stats"></article><article id="analysis"></article><article aria-label="Trader Skills"><h2>Trader Skills · integração Forex</h2><p>11 módulos do <a href="https://github.com/Jakeschincariol/day-trader-skill" target="_blank" rel="noopener noreferrer">Day Trader Skill (MIT)</a>. Status das adaptações locais, não instalação integral do pacote original.</p><div class="metrics"><div class="metric"><small>trader-scanner</small><strong style="font-size:1rem">Parcial</strong><p class="chart-meta">Scanner separado; varredura simultânea do robô pendente.</p></div><div class="metric"><small>trader-news</small><strong style="font-size:1rem">Pendente</strong><p class="chart-meta">Filtro de notícias e calendário automatizado ainda ausente.</p></div><div class="metric"><small>trader-entry</small><strong style="font-size:1rem">Adaptado</strong><p class="chart-meta">Velas fechadas, padrões e confluência de quatro períodos.</p></div><div class="metric"><small>trader-exit</small><strong style="font-size:1rem">Adaptado</strong><p class="chart-meta">Liquidação virtual no próximo fechamento, sem ordem real.</p></div><div class="metric"><small>trader-timemachine</small><strong style="font-size:1rem">Parcial</strong><p class="chart-meta">Teste histórico cronológico; Monte Carlo pendente.</p></div><div class="metric"><small>trader-risk</small><strong style="font-size:1rem">Adaptado</strong><p class="chart-meta">Limites de perdas, sequência, exposição e duplicidade.</p></div><div class="metric"><small>trader-budget</small><strong style="font-size:1rem">Adaptado</strong><p class="chart-meta">Banca e valor fixo virtuais; dimensionamento dinâmico pendente.</p></div><div class="metric"><small>trader-broker</small><strong style="font-size:1rem">Somente simulação local</strong><p class="chart-meta">Nenhuma autenticação ou envio de ordens à corretora.</p></div><div class="metric"><small>trader-alerts</small><strong style="font-size:1rem">Adaptado nesta versão</strong><p class="chart-meta">Alerta de preço por fechamento recente, configurável abaixo.</p></div><div class="metric"><small>trader-analyst</small><strong style="font-size:1rem">Pendente</strong><p class="chart-meta">Adaptar resultados corporativos para dados macroeconômicos de moedas.</p></div><div class="metric"><small>trader-pelosi</small><strong style="font-size:1rem">Não aplicável ao Forex</strong><p class="chart-meta">Divulgações de ações de parlamentares; não é sinal validado de moedas.</p></div></div><p>Dados públicos de referência apenas. A CVM publicou <a href="https://www.gov.br/cvm/pt-br/assuntos/noticias/2023/cvm-alerta-para-atuacao-irregular-de-deriv-com-e-binary.com" target="_blank" rel="noopener noreferrer">alerta sobre a Deriv em 14/06/2023</a>. Sem conexão de conta, depósitos ou ordens externas.</p><h3>Alerta de preço virtual</h3><p class="chart-meta">Para o ativo e período selecionados, em nova vela fechada e recente. Funciona apenas nesta página aberta; não é sinal de entrada.</p><label>Preço <input id="skillAlertPrice" type="number" min="0" step="any" placeholder="1.1000"></label><label>Condição <select id="skillAlertSide"><option value="above">Igual ou acima</option><option value="below">Igual ou abaixo</option></select></label><button id="skillAlertArm">Ativar alerta</button><button id="skillAlertClear">Cancelar alerta</button><p id="skillAlertStatus" role="status" aria-live="polite">Nenhum alerta ativo.</p></article><h2>Histórico da sessão</h2><pre id="history"></pre><script src="nexus-research.js"></script><script>
-'use strict';
-const $=id=>document.getElementById(id);let mode='stop',config=null,model=null,latest=null,pending=null,lastEntry=null,usedEntries=new Set(),busy=false,generation=0,history=[],balance=100000,peak=100000,streak=0;
-let chartSeries=[],chartKey='',chartMessage='Aguardando dados da corretora',previewBusy=false,previewGeneration=0;
-const ns='http://www.w3.org/2000/svg';
-const storageKey='nexus.forex.paper.v1';let storageBlocked=false,storageRaw=null;
-const validSymbol=s=>['frxEURUSD','frxGBPUSD','frxUSDJPY'].includes(s);
-const validPeriod=g=>[60,300,900,3600].includes(g);
-function validTrade(t){return !!t&&validSymbol(t.symbol)&&validPeriod(t.g)&&['ALTA','BAIXA'].includes(t.side)&&Number.isSafeInteger(t.entryEpoch)&&t.entryEpoch>0&&Number.isFinite(t.entry)&&t.entry>0;}
-function entryKey(t){return t.symbol+':'+t.g+':'+t.entryEpoch;}
-function saveSession(){
- if(storageBlocked)return false;
- try{
- if(localStorage.getItem(storageKey)!==storageRaw)throw Error('Outra aba alterou a sessão');
- const raw=JSON.stringify({v:1,history,pending});
- localStorage.setItem(storageKey,raw);storageRaw=raw;$('storageStatus').textContent='Histórico virtual salvo neste navegador.';return true;
- }catch(e){storageBlocked=true;mode='stop';$('storageStatus').textContent='Armazenamento indisponível ou sessão alterada em outra aba. Novas entradas bloqueadas; recarregue para revisar.';return false;}
-}
-function restoreSession(){
- try{
- storageRaw=localStorage.getItem(storageKey);if(storageRaw===null){saveSession();return;}
- const s=JSON.parse(storageRaw);if(s.v!==1||!Array.isArray(s.history)||s.history.length>20)throw Error('Formato inválido');
- const keys=new Set();let b=100000,pk=b,st=0;
- for(const t of s.history){
- if(!validTrade(t)||!Number.isFinite(t.exit)||t.exit<=0||t.exitEpoch!==t.entryEpoch+t.g||keys.has(entryKey(t)))throw Error('Operação inválida');
- const delta=t.exit-t.entry,pnl=delta===0?0:(delta>0)===(t.side==='ALTA')?400:-500;
- if(t.pnl!==pnl)throw Error('Resultado inválido');
- keys.add(entryKey(t));b+=pnl;pk=Math.max(pk,b);st=pnl<0?st+1:pnl>0?0:st;
- }
- if(s.pending!==null&&(!validTrade(s.pending)||keys.has(entryKey(s.pending))||s.history.length>=20))throw Error('Posição inválida');
- history=s.history;pending=s.pending;balance=b;peak=pk;streak=st;usedEntries=keys;
- if(pending){usedEntries.add(entryKey(pending));config={symbol:pending.symbol,g:pending.g,app:'1089'};$('symbol').value=config.symbol;$('period').value=String(config.g);$('status').textContent='Posição virtual recuperada. Novas entradas paradas.';}
- $('storageStatus').textContent='Histórico virtual restaurado deste navegador.';
- }catch(e){storageBlocked=true;mode='stop';$('storageStatus').textContent='Histórico local indisponível ou inválido. Novas entradas bloqueadas; não foi sobrescrito.';}
-}
-if(typeof window!=='undefined')window.addEventListener('storage',e=>{if(e.key===storageKey||e.key===null){storageBlocked=true;mode='stop';generation++;latest=null;$('storageStatus').textContent='Sessão alterada em outra aba. Robô parado; recarregue esta página.';render();}});
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="robo/icon-192.png">
+<meta name="theme-color" content="#07101f">
+<title>NexusAI | Terminal de treino</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top">
+ <a class="brand" href="index.html"><span aria-hidden="true">N</span>NEXUSAI</a>
+ <nav aria-label="Navegação principal">
+  <a href="paper-terminal.html" aria-current="page">Terminal</a>
+  <a href="robo/">Robô no navegador</a>
+  <a href="live-market.html">Gráfico ao vivo</a>
+  <a href="research.html">Scanner</a>
+  <a href="market-diagnostics.html">Diagnóstico</a>
+ </nav>
+ <a class="cta" href="download.html">Baixar robô para PC</a>
+</header>
+<main class="wrap">
+ <div class="title">
+  <h1>Terminal de treino</h1>
+  <p>Preços reais da Deriv, operações só de simulação. Não envia ordens nem usa dinheiro real.</p>
+ </div>
 
-function selectedKey(){return $('symbol').value+':'+$('period').value;}
-function drawMarket(){
- const svg=$('marketChart');svg.replaceChildren();const key=selectedKey(),g=+$('period').value, symbol=$('symbol').value;
- const add=(tag,attrs,value)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);if(value!==undefined)el.textContent=value;svg.append(el);return el;};
- const a=chartKey===key?chartSeries.slice(-65):[];
- $('chartMeta').textContent=chartMessage+(a.length?' · '+symbol.replace('frx','')+' · último fechamento '+new Date((a.at(-1).epoch+g)*1000).toLocaleString('pt-BR')+' · '+a.at(-1).close:'');
- if(!a.length){add('text',{x:450,y:210,'text-anchor':'middle',fill:'#97a9bf','font-size':16},'Sem velas confirmadas');return;}
- const x0=42,x1=780,y0=28,y1=365,dx=(x1-x0)/a.length,x=i=>x0+(i+.5)*dx;
- let lo=Math.min(...a.map(c=>c.low)),hi=Math.max(...a.map(c=>c.high));const pad=(hi-lo||Math.abs(lo)*.001||1)*.1;lo-=pad;hi+=pad;const y=v=>y1-(v-lo)/(hi-lo)*(y1-y0);
- const fmt=v=>v.toFixed(symbol.endsWith('JPY')?3:5);
- for(let k=0;k<=5;k++){const v=lo+(hi-lo)*k/5;add('line',{x1:x0,x2:x1,y1:y(v),y2:y(v),stroke:'#223449'});add('text',{x:790,y:y(v)+4,fill:'#a0b3c7','font-size':13},fmt(v));}
- a.forEach((c,i)=>{const xx=x(i),col=c.close>=c.open?'#41d9a4':'#fb7586';add('line',{x1:xx,x2:xx,y1:y(c.high),y2:y(c.low),stroke:col});add('rect',{x:xx-dx*.29,y:Math.min(y(c.open),y(c.close)),width:dx*.58,height:Math.max(1.5,Math.abs(y(c.open)-y(c.close))),fill:col,rx:.5});if(i%Math.max(1,Math.ceil(a.length/5))===0){add('text',{x:xx,y:392,fill:'#9cadc2','font-size':11,'text-anchor':'middle'},new Date(c.epoch*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));}});
- const idx=new Map(a.map((c,i)=>[c.epoch,i]));
- for(const t of [...history,...(pending?[pending]:[])].filter(t=>t.symbol===symbol&&t.g===g)){
- const ei=idx.get(t.entryEpoch),xi=idx.get(t.exitEpoch),col=t.pnl===undefined?'#62e9ff':t.pnl>0?'#75e5b1':t.pnl<0?'#ff929e':'#c0c9d3';
- if(ei!==undefined){const xx=x(ei),yy=y(t.entry),d=t.side==='ALTA'?1:-1;const marker=add('path',{d:'M '+(xx-6)+' '+(yy+d*11)+' L '+xx+' '+yy+' L '+(xx+6)+' '+(yy+d*11)+' Z',fill:'#62e9ff',stroke:'#07111f'});const label=document.createElementNS(ns,'title');label.textContent=t.side+' virtual · '+fmt(t.entry);marker.append(label);if(xi!==undefined)add('line',{x1:xx,y1:yy,x2:x(xi),y2:y(t.exit),stroke:col,'stroke-dasharray':'4 3','stroke-width':1.8});}
- if(xi!==undefined){const dot=add('circle',{cx:x(xi),cy:y(t.exit),r:6,fill:col,stroke:'#07111f','stroke-width':2});const label=document.createElementNS(ns,'title');label.textContent=(t.pnl>0?'Vitória':t.pnl<0?'Derrota':'Empate')+' · '+fmt(t.exit);dot.append(label);}
- }
-}
-let skillAlert=null;
-function alertHit(rule,key,candle,now){
- if(!rule||rule.key!==key||!candle||!Number.isFinite(candle.close)||!Number.isFinite(candle.epoch)||!Number.isFinite(now))return false;
- const g=Number(key.split(':')[1]),age=now-candle.epoch-g;
- if(![60,300,900,3600].includes(g)||age<0||age>=Math.min(g,15)||candle.epoch<=rule.afterEpoch)return false;
- return rule.side==='above'?candle.close>=rule.price:rule.side==='below'?candle.close<=rule.price:false;
-}
-function checkSkillAlert(a,key){const last=a.at(-1);if(alertHit(skillAlert,key,last,Date.now()/1000)){ $('skillAlertStatus').textContent='Alerta atingido: '+key+' · '+last.close+' · '+new Date((last.epoch+Number(key.split(':')[1]))*1000).toLocaleString();skillAlert=null;}}
-$('skillAlertArm').onclick=()=>{const price=$('skillAlertPrice').valueAsNumber,key=selectedKey();if(!Number.isFinite(price)||price<=0){$('skillAlertStatus').textContent='Informe um preço positivo válido.';return;}const g=Number(key.split(':')[1]);skillAlert={key,price,side:$('skillAlertSide').value,afterEpoch:Math.floor(Date.now()/1000/g)*g-g};$('skillAlertStatus').textContent='Aguardando nova vela: '+key+' · '+price;};
-$('skillAlertClear').onclick=()=>{skillAlert=null;$('skillAlertStatus').textContent='Alerta cancelado.';};
-function setSeries(a,key){checkSkillAlert(a,key);chartSeries=a;chartKey=key;chartMessage=!a.length?'Nenhuma vela confirmada recebida':Date.now()/1000-(a.at(-1)?.epoch||0)-Number(key.split(':')[1])>=15?'Histórico recebido · sem atualização recente (mercado fechado ou atraso)':'Histórico recebido · consulta de velas fechadas';drawMarket();}
-async function preview(){if(mode!=='stop'||pending||previewBusy||busy)return;previewBusy=true;const token=previewGeneration,key=selectedKey();try{const a=await candles($('symbol').value,+$('period').value,$('app').value.trim());if(token===previewGeneration&&mode==='stop'&&!pending&&key===selectedKey())setSeries(a,key);}catch(e){if(token===previewGeneration&&mode==='stop'){chartMessage='Falha ao consultar a Deriv: '+e.message;drawMarket();}}finally{previewBusy=false;}}
-for(const k of ['symbol','period','app'])$(k).addEventListener('change',()=>{previewGeneration++;chartSeries=[];chartKey='';chartMessage='Consultando Deriv';drawMarket();preview();});
-const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});function render(){const wins=history.filter(t=>t.pnl>0).length,losses=history.filter(t=>t.pnl<0).length;const grossWin=history.reduce((s,t)=>s+Math.max(0,t.pnl),0),grossLoss=history.reduce((s,t)=>s+Math.min(0,t.pnl),0);for(const [id,value] of Object.entries({cash:money(balance),wins,losses,ties:history.length-wins-losses,grossWin:money(grossWin),grossLoss:money(grossLoss),net:money(grossWin+grossLoss),accuracy:wins+losses?(100*wins/(wins+losses)).toFixed(1)+'%':'—',total:history.length}))$(id).textContent=String(value);$('stats').textContent='Modo: '+mode+' | Banca virtual: R$ '+(balance/100).toFixed(2)+' | Acertos: '+wins+' | Perdas: '+losses+' | Empates: '+(history.length-wins-losses)+' | Posição: '+(pending?pending.side:'nenhuma');$('history').textContent=history.slice().reverse().map(t=>new Date(t.entryEpoch*1000).toISOString()+' '+t.side+' '+(t.pnl>0?'VITÓRIA':t.pnl<0?'DERROTA':'EMPATE')+' '+t.reason+' | '+t.entry+' → '+t.exit+' | R$ '+(t.pnl/100).toFixed(2)).join('\n');for(const k of ['symbol','period','app'])$(k).disabled=!!pending||mode!=='stop';$('robotPanel').dataset.active=String(mode!=='stop'||!!pending);$('robotState').textContent=pending?'Posição virtual em acompanhamento':mode==='auto'?'Automático virtual · '+$('status').textContent:mode==='manual'?'Modo manual virtual':'Em espera';drawMarket();}
-function settle(c,reason){if(!pending||!c||!Number.isFinite(c.close)||!Number.isFinite(c.epoch)||c.epoch!==pending.entryEpoch+pending.g||c.epoch+pending.g>Date.now()/1000)return false;const delta=c.close-pending.entry;const pnl=delta===0?0:(delta>0)===(pending.side==='ALTA')?400:-500;history.push({...pending,exit:c.close,exitEpoch:c.epoch,pnl,reason});balance+=pnl;peak=Math.max(peak,balance);streak=pnl<0?streak+1:pnl>0?0:streak;pending=null;saveSession();if(balance-500<98000||peak-balance+500>2000||streak>=3)mode='stop';render();return true;}
-function risk(){if(storageBlocked)return 'Histórico local indisponível; novas entradas bloqueadas';if(!latest||!config||!Number.isFinite(latest.close)||!Number.isFinite(latest.epoch)||Date.now()/1000<latest.epoch+config.g||Date.now()/1000-latest.epoch-config.g>=Math.min(config.g,15))return 'Cotação sem atualização suficiente';if(pending)return 'Já existe posição';if(usedEntries.has(config.symbol+':'+config.g+':'+latest.epoch))return 'Vela já utilizada';if(balance-500<98000||peak-balance+500>2000||streak>=3||history.length>=20)return 'Limite de risco virtual';return null;}
-function enter(side){if(mode==='stop'||!['ALTA','BAIXA'].includes(side))return;const block=risk();if(block){$('status').textContent=block;render();return;}lastEntry=config.symbol+':'+config.g+':'+latest.epoch;usedEntries.add(lastEntry);pending={side,entry:latest.close,entryEpoch:latest.epoch,symbol:config.symbol,g:config.g};if(!saveSession()){usedEntries.delete(lastEntry);pending=null;$('status').textContent='Entrada não registrada: falha de armazenamento';render();return;}$('status').textContent='Entrada virtual registrada; avaliação no próximo fechamento';render();}
-async function poll(){if(storageBlocked||busy||(!pending&&mode==='stop'))return;busy=true;const token=generation;try{const a=await candles(config.symbol,config.g,config.app);if(token!==generation)return;setSeries(a,config.symbol+':'+config.g);if(a.length<150)throw Error('Histórico insuficiente');latest=a.at(-1);if(pending){const next=a.find(c=>c.epoch===pending.entryEpoch+config.g);if(next){if(!settle(next,'Vencimento'))throw Error('Fechamento virtual inválido');}else if(latest.epoch>pending.entryEpoch+config.g){mode='stop';throw Error('Lacuna de mercado: posição não liquidada, revisão necessária');}}if(mode==='stop'){render();return;}if(risk()&&!pending){$('status').textContent=risk();render();return;}if(mode==='manual'){const f=features(a,a.length-1);$('analysis').textContent=f.pattern+' | Suporte '+f.support+' | Resistência '+f.resistance;$('status').textContent=risk()||'Cotação confirmada para simulação manual';render();return;}if(!model)model=train(a,config.g);const f=features(a,a.length-1),p=predict(model.w,f.x);$('analysis').textContent=f.pattern+' | Suporte '+f.support+' | Resistência '+f.resistance+' | Teste histórico: '+model.wins+' acertos / '+model.losses+' erros; '+model.skip+' sem sinal. Pontuação experimental: '+p.toFixed(3);$('status').textContent='Último fechamento: '+new Date((latest.epoch+config.g)*1000).toLocaleString();if(mode==='auto'&&!pending&&model.wins+model.losses>=20&&model.wins/(model.wins+model.losses)>5/9){const periods=[60,300,900,3600],frames=Object.fromEntries(await Promise.all(periods.map(async g=>[g,g===config.g?a:await candles(config.symbol,g,config.app)])));if(token!==generation||mode!=='auto')return;const agreement=consensus(frames);$('analysis').textContent+=' | '+agreement.rows.map(x=>'M'+x.g/60+': RSI '+x.rsi.toFixed(1)+' / MACD '+x.macd.toPrecision(3)+' / '+(x.direction===1?'ALTA':x.direction===-1?'BAIXA':'NEUTRO')).join(' | ')+' | Confluência: '+(agreement.direction||'aguardar');if(p>.6&&agreement.direction===1)enter('ALTA');else if(p<.4&&agreement.direction===-1)enter('BAIXA');else $('status').textContent='Sem confluência: aguardando';}render();}catch(e){if(token===generation){latest=null;chartMessage='Consulta interrompida: '+e.message; $('status').textContent=e.message;render();}}finally{busy=false;}}
-function start(m){if(storageBlocked){$('status').textContent='Novas entradas bloqueadas: histórico local indisponível';render();return;}if(pending){mode=m;render();return;}const app=$('app').value.trim();if(!/^\d+$/.test(app)){$('status').textContent='App ID inválido';return;}generation++;previewGeneration++;config={symbol:$('symbol').value,g:+$('period').value,app};latest=null;model=null;mode=m;render();poll();}
-$('manual').onclick=()=>start('manual');$('auto').onclick=()=>start('auto');$('stop').onclick=()=>{mode='stop';$('status').textContent=pending?'Novas entradas bloqueadas; posição virtual continua em acompanhamento':'Parado';render();};$('up').onclick=()=>{if(mode==='manual')enter('ALTA');};$('down').onclick=()=>{if(mode==='manual')enter('BAIXA');};$('exit').onclick=()=>{mode='stop';if(!settle(latest,'Encerramento manual'))$('status').textContent='Ainda não há fechamento posterior válido para encerrar; novas entradas bloqueadas';render();};restoreSession();setInterval(poll,5000);setInterval(preview,15000);render();if(pending)poll();else preview();
-</script></html>
+ <section class="strip" aria-label="Situação dos dados">
+  <div><small>Fonte</small><strong>Deriv (pública)</strong></div>
+  <div><small>Dados</small><strong id="health" class="wait">Consultando…</strong></div>
+  <div><small>Última vela fechada</small><strong id="lastCandle">—</strong></div>
+  <div><small>Próximo fechamento em</small><strong id="countdown">—</strong></div>
+  <div><small>Histórico</small><strong id="storageShort">Verificando…</strong></div>
+ </section>
+ <p id="storageStatus" class="note down" role="alert" hidden></p>
+
+ <section class="card controls" aria-label="Controles">
+  <label>Ativo<select id="symbol"><option value="frxEURUSD">EUR/USD</option><option value="frxGBPUSD">GBP/USD</option><option value="frxUSDJPY">USD/JPY</option></select></label>
+  <label>Tempo<select id="period"><option value="60">M1</option><option value="300">M5</option><option value="900">M15</option><option value="3600">H1</option></select></label>
+  <div class="group"><span>Modo</span><div class="seg"><button id="auto" type="button">Automático</button><button id="manual" type="button">Manual</button><button id="stop" type="button">Parar</button></div></div>
+  <div class="group"><span>Operação manual</span><div class="seg"><button id="up" class="up" type="button">▲ CALL</button><button id="down" class="down" type="button">▼ PUT</button><button id="exit" type="button">Encerrar</button></div></div>
+ </section>
+
+ <section class="grid">
+  <article aria-label="Gráfico">
+   <h2>Gráfico</h2>
+   <p id="chartMeta" class="note" role="status">Aguardando dados.</p>
+   <svg id="marketChart" class="plot" viewBox="0 0 900 430" role="img" aria-label="Velas da Deriv e marcações das operações de treino"></svg>
+   <div class="legend"><span>▲ CALL de treino</span><span>▼ PUT de treino</span><span class="up">● Vitória</span><span class="down">● Derrota</span><span>○ Empate</span><span>Somente velas fechadas</span></div>
+  </article>
+  <article class="signal" id="robotPanel" data-active="false" data-side="">
+   <h2>Sinal</h2>
+   <svg class="bot" viewBox="0 0 200 200" role="img" aria-label="Robô NexusAI"><circle cx="100" cy="100" r="91" stroke="#22375a" fill="#081224"/><g class="orbit" fill="none" stroke="currentColor" stroke-width="2"><circle cx="100" cy="100" r="85" stroke-dasharray="36 12 5 15" opacity=".65"/><circle cx="100" cy="100" r="74" stroke-dasharray="3 10" opacity=".35"/></g><path d="M65 147L47 166H153L135 147" fill="#122240" stroke="currentColor"/><path d="M100 52V34M95 33H105" stroke="currentColor" stroke-width="3"/><path d="M49 70L69 52H131L151 70V119L130 139H70L49 119Z" fill="#122240" stroke="currentColor" stroke-width="2"/><path d="M59 80L70 70H130L141 80V110L130 121H70L59 110Z" fill="#050b17" stroke="#22375a"/><g fill="currentColor"><rect x="74" y="85" width="18" height="8" rx="4"/><rect x="108" y="85" width="18" height="8" rx="4"/><path d="M85 107H115V110H85Z"/></g></svg>
+   <p class="side" id="signal">PARADO</p>
+   <p id="robotState">Escolha Automático ou Manual para começar.</p>
+   <p id="status" class="note" role="status">Parado</p>
+   <button id="reset2" type="button" hidden>Nova sessão de treino</button>
+  </article>
+ </section>
+
+ <section class="strip kpis" aria-label="Resultados do treino">
+  <div><small>Saldo de treino</small><strong id="cash"></strong></div>
+  <div><small>Resultado líquido</small><strong id="net"></strong></div>
+  <div><small>Assertividade (sem empates)</small><strong id="accuracy"></strong></div>
+  <div><small>Operações</small><strong id="total"></strong></div>
+  <div><small>Vitórias</small><strong id="wins" class="up"></strong></div>
+  <div><small>Derrotas</small><strong id="losses" class="down"></strong></div>
+  <div><small>Empates</small><strong id="ties"></strong></div>
+  <div><small>Ganhou / perdeu</small><strong><span id="grossWin" class="up"></span> <span id="grossLoss" class="down"></span></strong></div>
+ </section>
+
+ <article>
+  <div class="tabs" role="tablist">
+   <button type="button" role="tab" aria-selected="true" aria-controls="tabHistory">Histórico</button>
+   <button type="button" role="tab" aria-selected="false" aria-controls="tabAnalysis">Análise</button>
+   <button type="button" role="tab" aria-selected="false" aria-controls="tabAlert">Alerta de preço</button>
+   <button type="button" role="tab" aria-selected="false" aria-controls="tabSkills">Skills</button>
+   <button type="button" role="tab" aria-selected="false" aria-controls="tabInfo">Regras e avisos</button>
+  </div>
+
+  <div id="tabHistory" role="tabpanel">
+   <div class="scroll"><table><thead><tr><th>Entrada</th><th>Ativo</th><th>Sinal</th><th>Preço</th><th>Resultado</th><th>Valor</th><th>Motivo</th></tr></thead><tbody id="history"></tbody></table></div>
+   <p id="emptyHistory" class="note">Nenhuma operação ainda.</p>
+   <div class="row"><button id="reset" type="button">Nova sessão de treino</button></div>
+  </div>
+
+  <div id="tabAnalysis" role="tabpanel" hidden>
+   <p id="noAnalysis" class="note">A análise aparece depois que você liga o modo Automático ou Manual.</p>
+   <div id="analysisBody" hidden>
+    <div class="scroll"><table><tbody>
+     <tr><th>Padrão da última vela</th><td id="aPattern"></td></tr>
+     <tr><th>Suporte</th><td id="aSupport"></td></tr>
+     <tr><th>Resistência</th><td id="aResistance"></td></tr>
+     <tr><th>Teste histórico</th><td id="aTest"></td></tr>
+     <tr><th>Pontuação (acima de 0,6 alta; abaixo de 0,4 baixa)</th><td id="aScore"></td></tr>
+    </tbody></table></div>
+    <div id="framesBox" hidden>
+     <h3 id="aAgreement"></h3>
+     <div class="scroll"><table><thead><tr><th>Tempo</th><th>RSI</th><th>MACD</th><th>Direção</th></tr></thead><tbody id="frames"></tbody></table></div>
+    </div>
+   </div>
+  </div>
+
+  <div id="tabAlert" role="tabpanel" hidden>
+   <p class="note">Avisa quando uma nova vela do ativo e tempo escolhidos fechar no preço informado. Funciona só com esta página aberta e não é sinal de entrada.</p>
+   <div class="row">
+    <label>Preço<input id="skillAlertPrice" type="number" min="0" step="any" placeholder="1.1000"></label>
+    <label>Condição<select id="skillAlertSide"><option value="above">Igual ou acima</option><option value="below">Igual ou abaixo</option></select></label>
+    <button id="skillAlertArm" type="button">Ativar alerta</button>
+    <button id="skillAlertClear" type="button">Cancelar</button>
+   </div>
+   <p id="skillAlertStatus" role="status" aria-live="polite">Nenhum alerta ativo.</p>
+  </div>
+
+  <div id="tabSkills" role="tabpanel" hidden>
+   <p class="note">11 módulos do <a href="https://github.com/Jakeschincariol/day-trader-skill" target="_blank" rel="noopener noreferrer">Day Trader Skill (MIT)</a>. Situação das adaptações neste terminal, não é o pacote original instalado.</p>
+   <div class="skills">
+    <div><b>trader-scanner</b><em>Parcial</em><p>Scanner separado; varredura simultânea do robô pendente.</p></div>
+    <div><b>trader-news</b><em class="wait">Pendente</em><p>Filtro de notícias e calendário automático ainda não existe.</p></div>
+    <div><b>trader-entry</b><em>Adaptado</em><p>Velas fechadas, padrões e confluência de quatro tempos.</p></div>
+    <div><b>trader-exit</b><em>Adaptado</em><p>Resultado no próximo fechamento, sem ordem real.</p></div>
+    <div><b>trader-timemachine</b><em>Parcial</em><p>Teste histórico em ordem de tempo; Monte Carlo pendente.</p></div>
+    <div><b>trader-risk</b><em>Adaptado</em><p>Limites de perdas, sequência, exposição e repetição.</p></div>
+    <div><b>trader-budget</b><em>Adaptado</em><p>Banca e valor fixo de treino; ajuste automático pendente.</p></div>
+    <div><b>trader-broker</b><em>Só simulação</em><p>Nenhum login ou envio de ordens à corretora.</p></div>
+    <div><b>trader-alerts</b><em>Adaptado</em><p>Alerta de preço na aba ao lado.</p></div>
+    <div><b>trader-analyst</b><em class="wait">Pendente</em><p>Falta trocar resultados de empresas por dados de moedas.</p></div>
+    <div><b>trader-pelosi</b><em class="wait">Não se aplica</em><p>Trata de ações de parlamentares, não de moedas.</p></div>
+   </div>
+  </div>
+
+  <div id="tabInfo" role="tabpanel" class="prose" hidden>
+   <h3>Regras do treino</h3>
+   <ul>
+    <li>A entrada só é aceita nos primeiros 15 segundos depois que uma vela fecha.</li>
+    <li>Cada operação dura uma vela. Acerto soma R$ 4,00; erro tira R$ 5,00; preço igual é empate.</li>
+    <li>O automático só entra se o teste histórico acertar mais de 55,6% e M1, M5, M15 e H1 concordarem. Por isso é normal ficar muito tempo em AGUARDAR.</li>
+    <li>O treino para com 3 derrotas seguidas, queda de R$ 20, saldo abaixo de R$ 980 ou 20 operações.</li>
+    <li>Use uma só aba deste terminal. Sem a página aberta, o robô não funciona.</li>
+   </ul>
+   <h3>Notícias</h3>
+   <p>Consulte o <a href="https://tradersview.deriv.com/" target="_blank" rel="noopener noreferrer">TradersView da Deriv</a> antes dos testes. O robô ainda não filtra entradas por notícias.</p>
+   <h3>Avisos</h3>
+   <p>Entradas e saídas são idealizadas, sem custos nem garantia de execução. Não há garantia de acerto nem de lucro.</p>
+   <p>A CVM publicou <a href="https://www.gov.br/cvm/pt-br/assuntos/noticias/2023/cvm-alerta-para-atuacao-irregular-de-deriv-com-e-binary.com" target="_blank" rel="noopener noreferrer">alerta sobre a Deriv em 14/06/2023</a>. Aqui não há conexão de conta, depósitos ou ordens.</p>
+  </div>
+ </article>
+</main>
+<footer>Simulação educativa, sem garantia de resultado. A CVM publicou <a href="https://www.gov.br/cvm/pt-br/assuntos/noticias/2023/cvm-alerta-para-atuacao-irregular-de-deriv-com-e-binary.com" target="_blank" rel="noopener noreferrer">alerta sobre a Deriv</a>.</footer>
+<script src="nexus-research.js"></script>
+<script src="terminal.js"></script>
+</body>
+</html>
