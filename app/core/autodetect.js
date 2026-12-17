@@ -63,7 +63,11 @@ function findChart(img, vision) {
   const { width, height, data } = img;
   const cls = vision.classify(data, width, height);
   vision.removeLines(cls, width, height);
-  const pieces = components(cls, width, height).filter(c => c.w >= 2 && c.w <= 80 && c.h >= 2 && c.n >= 4);
+  vision.removeVerticalLines(cls, width, height);
+  const strong = vision.strongMask(data, cls);
+  for (let i = 0; i < cls.length; i++) if (!strong[i]) cls[i] = 0;
+  const all = components(cls, width, height);
+  const pieces = all.filter(c => c.w >= 2 && c.w <= 80 && c.h >= 2 && c.n >= 4);
   const counts = new Map();
   for (const c of pieces) counts.set(c.w, (counts.get(c.w) || 0) + 1);
   const widths = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([w]) => w);
@@ -80,30 +84,76 @@ function findChart(img, vision) {
   }
   rows.sort((a, b) => b.row.length - a.row.length);
 
-  for (const { row, pitch } of rows.slice(0, 3)) {
-    let x0 = Math.min(...row.map(c => c.x0)), x1 = Math.max(...row.map(c => c.x1));
-    const y0 = Math.min(...row.map(c => c.y0)), y1 = Math.max(...row.map(c => c.y1));
-    // inclui velas vizinhas de outra largura (coladas ou dojis) nas pontas
-    for (const c of [...pieces].sort((a, b) => a.cx - b.cx)) {
-      if (c.y1 >= y0 && c.y0 <= y1 && c.x0 > x1 && c.x0 - x1 <= pitch * 1.6) x1 = c.x1;
-    }
-    for (const c of [...pieces].sort((a, b) => b.cx - a.cx)) {
-      if (c.y1 >= y0 && c.y0 <= y1 && c.x1 < x0 && x0 - c.x1 <= pitch * 1.6) x0 = c.x0;
-    }
-    for (const margin of [0.04, 0.1]) {
-      const pad = Math.max(6, (y1 - y0) * margin);
-      const left = Math.max(0, Math.floor(x0 - pitch * 0.6)), right = Math.min(width, Math.ceil(x1 + pitch * 0.6));
-      const up = Math.max(0, Math.floor(y0 - pad)), down = Math.min(height, Math.ceil(y1 + pad));
-      const read = vision.extractCandles(crop(img, left, up, right - left, down - up));
-      if (read.quality.ok) {
-        return {
-          rect: { x: left / width, y: up / height, w: (right - left) / width, h: (down - up) / height },
-          candles: read.candles.length
-        };
-      }
+  for (const seed of rows.slice(0, 3)) {
+    const rect = fullChart(seed, all, width, height);
+    if (!rect) continue;
+    const read = vision.extractCandles(crop(img, rect.x, rect.y, rect.w, rect.h));
+    if (read.quality.ok) {
+      return {
+        rect: { x: rect.x / width, y: rect.y / height, w: rect.w / width, h: rect.h / height },
+        candles: read.candles.length
+      };
     }
   }
   return null;
+}
+
+/* A fileira achada é só a semente: as outras velas estão na mesma grade (mesma largura e passo),
+   em qualquer altura. A área final vai até o primeiro elemento colorido que não é vela. */
+function fullChart({ row, pitch }, all, width, height) {
+  const pieces = all.filter(c => c.w >= 2 && c.h >= 2 && c.n >= 4);
+  const w = median(row.map(c => c.w)), tolerance = Math.max(1, Math.round(w * 0.25));
+  const x0ref = row[0].cx;
+  const ks = row.map(c => Math.round((c.cx - x0ref) / pitch));
+  const last = ks[ks.length - 1];
+  const step = last ? (row[row.length - 1].cx - x0ref) / last : pitch;   // passo com casas decimais
+  const slot = c => Math.round((c.cx - x0ref) / step);
+  const onGrid = c => Math.abs(c.w - w) <= tolerance && c.h < 0.7 * height &&
+    Math.abs(c.cx - x0ref - slot(c) * step) <= Math.max(2, step * 0.3);
+
+  const columns = new Map();
+  for (const c of pieces) if (onGrid(c)) columns.set(slot(c), [...(columns.get(slot(c)) || []), c]);
+  let first = 0, end = last;
+  for (let k = -1, empty = 0; empty <= 4; k--) columns.has(k) ? (first = k, empty = 0) : empty++;
+  for (let k = last + 1, empty = 0; empty <= 4; k++) columns.has(k) ? (end = k, empty = 0) : empty++;
+
+  let x0 = x0ref + first * step - w / 2, x1 = x0ref + end * step + w / 2;
+  // blocos largos coloridos dentro da faixa (botões, barra de sentimento) encurtam a área pelo lado deles
+  const seedTop = Math.min(...row.map(c => c.y0)), seedBottom = Math.max(...row.map(c => c.y1));
+  // só contam os blocos na mesma altura das velas: um botão acima do gráfico não pode cortar a vela atual
+  const near = 0.05 * (seedBottom - seedTop);
+  const blocks = all.filter(c => c.w > 2.5 * w && c.h > w && c.n > 3 * w * w && c.y1 >= seedTop - near && c.y0 <= seedBottom + near);
+  let minLeft = 0, maxRight = width;
+  for (const b of blocks) {
+    if (b.x1 < x0 - step || b.x0 > x1 + step) continue;
+    if (b.cx < (x0 + x1) / 2) minLeft = Math.max(minLeft, b.x1 + 2);
+    else if (b.w > 5 * w) maxRight = Math.min(maxRight, b.x0 - 1);      // uma vela larga à direita não é botão
+  }
+  // à direita sobra espaço para a vela atual, que o brilho da corretora pode deixar fora da grade
+  const left = Math.max(minLeft, Math.floor(x0 - step * 0.6)), right = Math.min(maxRight, width, Math.ceil(x1 + step * 1.8));
+  if (right - left < 20 * step) return null;
+
+  // a faixa de preço cresce a partir da semente, só com peças próximas (um ícone lá no topo não entra)
+  const inside = [...columns.values()].flat().filter(c => c.x0 >= left && c.x1 <= right);
+  let y0 = seedTop, y1 = seedBottom, grew = true;
+  while (grew) {
+    grew = false;
+    const reach = Math.max(16, (y1 - y0) * 0.1);
+    for (const c of inside) {
+      if (c.y1 < y0 - reach || c.y0 > y1 + reach || (c.y0 >= y0 && c.y1 <= y1)) continue;
+      y0 = Math.min(y0, c.y0); y1 = Math.max(y1, c.y1); grew = true;
+    }
+  }
+  const room = Math.max(12, (y1 - y0) * 0.35);
+  let up = Math.max(0, Math.floor(y0 - room * 0.7)), down = Math.min(height, Math.ceil(y1 + 1 + room));
+  // para antes de qualquer elemento colorido acima ou abaixo das velas (ícones, etiquetas, botões)
+  for (const c of all) {
+    if (c.n < 6 || c.x1 < left || c.x0 > right) continue;
+    if (c.y1 < y0 - 4) up = Math.max(up, c.y1 + 2);
+    // embaixo vai só até o meio do caminho: barras de volume crescem com o tempo
+    if (c.y0 > y1 + 4) down = Math.min(down, Math.floor((y1 + c.y0) / 2) + 1);
+  }
+  return { x: left, y: up, w: right - left, h: down - up };
 }
 
 function crop(img, x, y, w, h) {

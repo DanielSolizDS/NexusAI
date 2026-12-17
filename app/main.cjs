@@ -4,13 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { Store } = require('./core/store.cjs');
+const ai = require('./core/ai.js');
 
 const smokeArg = process.argv.find(a => a.startsWith('--smoke-test='));
 const smoke = smokeArg ? path.resolve(smokeArg.slice('--smoke-test='.length)) : null;
 if (smoke) app.setPath('userData', fs.mkdtempSync(path.join(app.getPath('temp'), 'nexus-smoke-')));
 app.setAppUserModelId('com.nexusai.robo');
 
-const SIZES = { compact: { width: 232, height: 318 }, panel: { width: 448, height: 700 } };
+const SIZES = { compact: { width: 232, height: 344 }, panel: { width: 448, height: 700 } };
 const BROKERS = [
   ['IQ Option', /iq\s*option|iqoption/i], ['Deriv', /\bderiv\b/i], ['Quotex', /quotex/i], ['Olymp Trade', /olymp/i],
   ['Pocket Option', /pocket\s*option/i], ['Binomo', /binomo/i], ['Avalon', /avalon/i], ['TradingView', /tradingview/i],
@@ -19,6 +20,7 @@ const BROKERS = [
 const indexUrl = pathToFileURL(path.join(__dirname, 'ui', 'index.html')).href;
 let win = null, tray = null, store = null, chosen = null, view = 'compact', clickThrough = false, fakeBroker = null;
 const shortcuts = {};
+let aiBase = ai.DEFAULT_BASE, aiRun = null;
 
 function log(level, message) {
   try {
@@ -113,6 +115,36 @@ function handle(channel, fn) {
   });
 }
 
+/* Só mensagens curtas, no formato esperado, chegam à IA. */
+function cleanMessages(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 12) throw new Error('conversa inválida');
+  return list.map(m => {
+    if (!['system', 'user', 'assistant'].includes(m?.role)) throw new Error('conversa inválida');
+    const out = { role: m.role, content: String(m.content || '').slice(0, 8000) };
+    const image = Array.isArray(m.images) ? m.images[0] : null;
+    if (typeof image === 'string' && image.length < 4e6 && /^[A-Za-z0-9+/=]+$/.test(image)) out.images = [image];
+    return out;
+  });
+}
+const aiStatus = () => ai.status({ base: aiBase, saved: store.readSettings().aiModel });
+
+async function aiChat(request) {
+  const id = Number(request?.id), messages = cleanMessages(request?.messages);
+  aiRun?.abort();
+  const run = aiRun = new AbortController();
+  const limit = setTimeout(() => run.abort(), 5 * 60000);
+  try {
+    const state = await aiStatus();
+    if (!state.ok) return { ok: false, reason: state.reason };
+    const text = await ai.chat({ base: aiBase, model: state.model, messages, signal: run.signal, onText: piece => send('ai-chunk', { id, piece }) });
+    return { ok: true, model: state.model, text };   // o texto completo pode chegar antes dos pedaços
+  } catch (e) {
+    if (run.signal.aborted) return { ok: false, reason: 'parado' };
+    log('AVISO', 'IA: ' + (e.stack || e));
+    return { ok: false, reason: 'erro', error: String(e.message || e).slice(0, 200) };
+  } finally { clearTimeout(limit); }
+}
+
 function registerIpc() {
   handle('boot', () => {
     const { events, rejected } = store.readEvents();
@@ -134,6 +166,10 @@ function registerIpc() {
     return true;
   });
   handle('sources', listSources);
+  handle('ai-status', aiStatus);
+  handle('ai-chat', aiChat);
+  handle('ai-stop', () => aiRun?.abort());
+  handle('ai-install', () => shell.openExternal('https://ollama.com/download/windows'));
   handle('capture', async id => {
     const sources = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 0, height: 0 } });
     chosen = sources.find(s => s.id === id) || null;
@@ -159,8 +195,20 @@ function registerIpc() {
   if (smoke) registerSmoke();
 }
 
-/* Usado somente no teste automático de abertura. */
+/* Usado somente no teste automático de abertura: imita o Ollama. */
+function fakeOllama() {
+  const server = require('node:http').createServer((req, res) => {
+    const json = body => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)); };
+    if (req.url === '/api/tags') return json({ models: [{ name: 'gemma3:teste', size: 1 }] });
+    if (req.url === '/api/show') return json({ capabilities: ['completion', 'vision'] });
+    for (const piece of ['Resposta da IA ', 'de teste.']) res.write(JSON.stringify({ message: { content: piece }, done: false }) + '\n');
+    res.end(JSON.stringify({ done: true }) + '\n');
+  });
+  server.listen(0, '127.0.0.1', () => { aiBase = `http://127.0.0.1:${server.address().port}`; });
+}
+
 function registerSmoke() {
+  fakeOllama();
   handle('smoke-shot', async name => {
     await new Promise(r => setTimeout(r, 350));
     const image = await win.webContents.capturePage();

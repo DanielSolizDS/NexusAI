@@ -7,6 +7,15 @@
 const TF = { M1: 60, M5: 300, M15: 900, H1: 3600 };
 const ENTRY = { M1: 10, M5: 30, M15: 60, H1: 120 };   // segundos em que a entrada ainda vale
 const FROZEN_AFTER = 30;                              // segundos sem nenhuma mudança no gráfico
+const BUY_LEAD = { M1: 30, M5: 30, M15: 300, H1: 300 };  // a compra fecha estes segundos antes de expirar
+
+/* Mesma regra da IQ Option: expira no primeiro fechamento que ainda respeita a antecedência.
+   Ex.: M1 às 14:33:10 compra até 14:33:30 para as 14:34; às 14:33:33, até 14:34:30 para as 14:35. */
+function buyWindow(now, period, lead) {
+  const expiry = Math.ceil((now + lead) / period) * period;
+  return { expiry, buyBy: expiry - lead, left: expiry - lead - now, lead };
+}
+const hhmm = t => new Date(t * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 function createPipeline({ engine, vision, journal }) {
   let last, signal, turns, missed, offTurnAt, sig, sigSince, view;
@@ -37,7 +46,8 @@ function createPipeline({ engine, vision, journal }) {
     const demo = input.source === 'demo';
     const s = demo ? input.demoPeriod : TF[settings.tf];
     const id = Math.floor(now / s), elapsed = now - id * s;
-    const clock = { left: s - elapsed, progress: elapsed / s, period: s };
+    const lead = demo ? 3 : settings.buyLead || BUY_LEAD[settings.tf];
+    const clock = { left: s - elapsed, progress: elapsed / s, period: s, buy: buyWindow(now, s, lead) };
     const events = [];
     const ms = Math.round(now * 1000);
 
@@ -138,20 +148,20 @@ function createPipeline({ engine, vision, journal }) {
 
     if (signal && signal.candle === cur.id && now <= signal.until) {
       if (signal.side === 'AGUARDAR') {
-        return out('sinal', 'AGUARDAR', 'SEM ENTRADA NESTA VELA',
+        return out('sinal', 'AGUARDAR', `SEM ENTRADA PARA ${hhmm((cur.id + 1) * s)}`,
           `Inclinação fraca: ${signal.p >= 0.5 ? 'CALL' : 'PUT'}.`, extra);
       }
       const e = estimate(signal.side, signal.p);
-      return out('sinal', signal.side, 'ENTRADA NA VELA ATUAL',
+      return out('sinal', signal.side, `ENTRE AGORA · EXPIRA ${hhmm((cur.id + 1) * s)}`,
         `Estimativa ${pct(e.estimate)} · vale por ${Math.ceil(signal.until - now)} s`, { ...extra, ...e, fresh: turned });
     }
     const d = decide(candles);
     if (d.side === 'AGUARDAR') {
-      return out('previa', 'AGUARDAR', 'PRÉVIA DA PRÓXIMA VELA',
+      return out('previa', 'AGUARDAR', `PRÉVIA · VELA DAS ${hhmm((cur.id + 1) * s)}`,
         `Inclinação fraca: ${d.p >= 0.5 ? 'CALL' : 'PUT'}. Espere a vela fechar.`, extra);
     }
     const e = estimate(d.side, d.p);
-    return out('previa', d.side, 'PRÉVIA DA PRÓXIMA VELA', `Pode mudar até fechar · estimativa ${pct(e.estimate)}`, { ...extra, ...e });
+    return out('previa', d.side, `PRÉVIA · VELA DAS ${hhmm((cur.id + 1) * s)}`, `Pode mudar até fechar · estimativa ${pct(e.estimate)}`, { ...extra, ...e });
   }
 
   /* O diário como ficará depois dos resultados desta leitura. */
@@ -164,7 +174,7 @@ function createPipeline({ engine, vision, journal }) {
   return { step, reset };
 }
 
-const api = { createPipeline, TF, ENTRY, FROZEN_AFTER };
+const api = { createPipeline, buyWindow, TF, ENTRY, BUY_LEAD, FROZEN_AFTER };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.NexusPipeline = api;
 })(typeof self !== 'undefined' ? self : this);

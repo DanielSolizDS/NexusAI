@@ -152,10 +152,125 @@ test('acha a área das velas dentro da janela inteira', () => {
   assert.ok(found.candles >= 60, `leu só ${found.candles} velas`);
   const x = found.rect.x * img.width, y = found.rect.y * img.height, w = found.rect.w * img.width, h = found.rect.h * img.height;
   assert.ok(x >= 140 && x <= 175 && x + w >= 960 && x + w <= 1100, `horizontal ${x}..${x + w}`);
-  assert.ok(y >= 90 && y + h <= 560, `vertical ${y}..${y + h} não pode pegar as barras de volume`);
+  // sobra espaço acima e abaixo para o preço andar, mas sem encostar nas barras de volume (topo em 583)
+  assert.ok(y <= 130 && y + h >= 500 && y + h <= 560, `vertical ${y}..${y + h} não pode pegar as barras de volume`);
+});
+
+/* Imita os pontos que atrapalham na IQ Option: barra de sentimento à esquerda, linha de expiração,
+   brilho na vela atual, doji cinza e ícones acima do gráfico. */
+function iqWindow() {
+  const W = 1456, H = 780, data = new Uint8ClampedArray(W * H * 4);
+  const put = (x, y, rgb) => data.set([...rgb, 255], (y * W + x) * 4);
+  const rect = (x0, y0, w, h, rgb) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) put(x, y, rgb); };
+  const green = [4, 160, 52], red = [190, 68, 52];
+  rect(0, 0, W, H, [38, 43, 58]);
+  rect(62, 320, 26, 130, red); rect(62, 230, 26, 80, green);               // barra ACIMA/ABAIXO
+  rect(190, 134, 11, 10, [255, 140, 20]);                                  // ícone laranja
+  rect(1365, 262, 83, 80, green); rect(1365, 352, 83, 80, red);            // botões
+  let price = 420;
+  const truth = [];
+  for (let i = 0; i < 75; i++) {
+    const x = 98 + i * 10, move = i === 40 ? 0 : Math.round(34 * Math.sin(i * 1.7) + 12 * Math.sin(i / 7));
+    const o = price, c = i === 40 ? o : Math.max(250, Math.min(590, o - move));
+    price = c;
+    const color = i === 40 ? [110, 110, 112] : c < o ? green : red;         // tela: y menor = preço maior
+    const top = Math.min(o, c), size = Math.max(2, Math.abs(o - c));
+    rect(x + 4, top - 9, 1, size + 18, color); rect(x, top, 8, size, color);
+    truth.push(c);
+  }
+  const last = 98 + 74 * 10, tip = truth[74];
+  for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 20; dx++) {   // brilho lavado na vela atual
+    const i = ((tip + dy) * W + last + dx) * 4;
+    if (data[i] === 38) put(last + dx, tip + dy, [55, 130, 86]);
+  }
+  rect(858, 100, 3, 600, red);                                             // linha de expiração
+  return { img: { data, width: W, height: H }, truth };
+}
+
+test('tela no formato da IQ Option: pega o gráfico inteiro e a vela atual', () => {
+  const { img, truth } = iqWindow();
+  const found = A.findChart(img, V);
+  assert.ok(found, 'não achou o gráfico');
+  const x = Math.round(found.rect.x * img.width), y = Math.round(found.rect.y * img.height);
+  const w = Math.round(found.rect.w * img.width), h = Math.round(found.rect.h * img.height);
+  const read = V.extractCandles(A.crop(img, x, y, w, h));
+  assert.ok(read.quality.ok, read.quality.reason);
+  assert.ok(read.candles.length >= 74 && read.candles.length <= 75, `leu ${read.candles.length} velas`);
+  // fechamento das últimas velas, convertido de volta para a tela, bate com o desenhado
+  const close = read.candles.slice(-8).map(k => y + h - k.c), want = truth.slice(-8);
+  close.forEach((c, i) => assert.ok(Math.abs(c - want[i]) <= 3, `vela ${i}: leu ${c}, era ${want[i]}`));
 });
 
 test('janela sem gráfico não inventa área', () => {
   const data = new Uint8ClampedArray(800 * 600 * 4).fill(30);
   assert.strictEqual(A.findChart({ data, width: 800, height: 600 }, V), null);
+});
+
+test('hora de compra e expiração como na IQ Option', () => {
+  const day = Date.UTC(2026, 11, 17, 17, 0, 0) / 1000;                 // 14:00 em São Paulo
+  const at = (m, s) => day + m * 60 + s;
+  const w = (now, period = 60, lead = P.BUY_LEAD.M1) => P.buyWindow(now, period, lead);
+  assert.deepStrictEqual([w(at(32, 52)).left, w(at(32, 52)).expiry], [38, at(34, 0)]);   // visto na corretora: 00:38, 14:34
+  assert.deepStrictEqual([w(at(33, 10)).left, w(at(33, 10)).expiry], [20, at(34, 0)]);
+  assert.deepStrictEqual([w(at(33, 24)).left, w(at(33, 24)).expiry], [6, at(34, 0)]);
+  assert.deepStrictEqual([w(at(33, 33)).left, w(at(33, 33)).expiry], [57, at(35, 0)]);   // passou o prazo: vai para a próxima
+  assert.strictEqual(w(at(2, 0), 900, P.BUY_LEAD.M15).expiry, at(15, 0));
+  assert.strictEqual(w(at(11, 0), 900, P.BUY_LEAD.M15).expiry, at(30, 0));
+});
+
+test('resumo do gráfico para a IA só usa o que foi lido', () => {
+  const X = require('../core/context.js');
+  const candles = Array.from({ length: 30 }, (_, i) => ({ o: i * 10, c: i * 10 + 8, h: i * 10 + 10, l: i * 10 - 2 }));
+  const view = { title: 'PRÉVIA', detail: '', side: 'CALL', analysis: { regime: 'Tendência', rsi: 71, patterns: [], votes: { trend: 1 } } };
+  const text = X.buildContext({ view, candles, settings: { asset: 'EUR/USD', tf: 'M1', payout: 87 }, voteNames: { trend: 'Tendência' }, measured: 0.5, now: 0 });
+  assert.match(text, /empata com 53%/);
+  assert.match(text, /Sinal: CALL/);
+  assert.match(text, /subiu/);
+  assert.match(X.buildContext({ view: null, settings: { asset: 'x', tf: 'M1', payout: 87 }, now: 0 }), /sem janela conectada/);
+});
+
+test('conversa com o Ollama: escolhe o modelo e junta a resposta em pedaços', async () => {
+  const ai = require('../core/ai.js');
+  assert.strictEqual(ai.pickModel([{ name: 'llama3:8b', size: 2 }, { name: 'gemma3:latest', size: 3 }], ''), 'gemma3:latest');
+  assert.strictEqual(ai.pickModel([{ name: 'llama3:8b', size: 2 }], 'llama3:8b'), 'llama3:8b');
+  const server = require('node:http').createServer((req, res) => {
+    if (req.url === '/api/tags') return res.end(JSON.stringify({ models: [{ name: 'gemma3:latest', size: 3 }] }));
+    if (req.url === '/api/show') return res.end(JSON.stringify({ capabilities: ['completion', 'vision'] }));
+    const all = JSON.stringify({ message: { content: 'alta ' } }) + '\n' + JSON.stringify({ message: { content: 'fraca' } }) + '\n' + JSON.stringify({ done: true }) + '\n';
+    res.write(all.slice(0, 17));                                       // corta no meio de uma linha
+    setTimeout(() => res.end(all.slice(17)), 20);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.deepStrictEqual(await ai.status({ base }), { ok: true, reason: '', models: ['gemma3:latest'], model: 'gemma3:latest', vision: true });
+    const pieces = [];
+    assert.strictEqual(await ai.chat({ base, model: 'gemma3:latest', messages: [], onText: t => pieces.push(t) }), 'alta fraca');
+    assert.deepStrictEqual(pieces, ['alta ', 'fraca']);
+  } finally { server.close(); }
+  assert.strictEqual((await ai.status({ base })).reason, 'sem-ollama');
+});
+
+test('botão acima do gráfico não corta as velas da direita', () => {
+  const width = 1000, height = 640, data = new Uint8ClampedArray(width * height * 4);
+  const box = ([r, g, b], x, y, w, h) => {
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) data.set([r, g, b, 255], (j * width + i) * 4);
+  };
+  const green = [58, 178, 92], red = [235, 62, 45];
+  box([28, 31, 43], 0, 0, width, height);
+  box(green, 690, 10, 130, 32); box(green, 860, 180, 120, 80); box(red, 860, 280, 120, 80);
+  for (let i = 0; i < 10; i++) box(i % 2 ? green : red, 16, 90 + i * 30, 34, 8);
+  const list = series(62, 11);
+  const hi = Math.max(...list.map(k => k.h)), lo = Math.min(...list.map(k => k.l));
+  const Y = v => Math.round(80 + (hi - v) / (hi - lo) * 420);
+  list.forEach((k, i) => {
+    const px = 90 + i * 12, color = k.c >= k.o ? green : red;
+    box(color, px + 4, Y(k.h), 1, Math.max(1, Y(k.l) - Y(k.h)));
+    box(color, px, Y(Math.max(k.o, k.c)), 9, Math.max(1, Y(Math.min(k.o, k.c)) - Y(Math.max(k.o, k.c))));
+  });
+  const found = A.findChart({ data, width, height }, V);
+  assert.ok(found, 'não achou');
+  assert.ok(found.candles >= 60, `só ${found.candles} velas`);
+  const right = (found.rect.x + found.rect.w) * width;
+  assert.ok(right >= 831 && right <= 859, `borda direita em ${right}`);
 });

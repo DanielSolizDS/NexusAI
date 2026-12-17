@@ -50,7 +50,7 @@ function robot(host) {
 }
 
 /* ---------- preferências ---------- */
-const INPUTS = ['asset', 'tf', 'payout', 'mode', 'robotName', 'theme', 'opacity', 'sound', 'voice', 'maxStreak', 'maxDay', 'offset', 'autoConnect'];
+const INPUTS = ['asset', 'tf', 'payout', 'mode', 'robotName', 'theme', 'opacity', 'sound', 'voice', 'maxStreak', 'maxDay', 'offset', 'autoConnect', 'buyLead', 'aiImage'];
 function paintSettings() {
   for (const id of INPUTS) {
     const el = $(id);
@@ -84,6 +84,7 @@ function setTab(tab) {
   $$('[data-page]').forEach(p => { p.hidden = p.dataset.page !== tab; });
   if (tab === 'history') renderHistory();
   if (tab === 'health') renderHealth();
+  if (tab === 'ai' || tab === 'settings') window.NexusChat.refresh();
 }
 const openPanel = async tab => { await setView('panel'); setTab(tab || (source || demo ? 'signal' : 'connect')); };
 $$('[data-tab]').forEach(b => { b.onclick = () => { setTab(b.dataset.tab); if (b.dataset.tab === 'connect' && !$('sources').childElementCount) scan(); }; });
@@ -95,6 +96,7 @@ $$('[data-do]').forEach(b => {
 });
 $('orb').onclick = async () => { await openPanel(); if (!source && !demo) scan(); };
 $('goConnect').onclick = () => { setTab('connect'); scan(); };
+$('askAi').onclick = () => { setTab('ai'); $('analyzeNow').click(); };
 
 /* ---------- conexão ---------- */
 const connectHint = text => { $('connectHint').textContent = text; };
@@ -236,6 +238,30 @@ async function autoConnect() {
   finally { searching = false; }
 }
 
+/* Se as velas encostam na borda do retângulo, o preço saiu da área marcada: procura o gráfico de novo. */
+let edgeReads = 0, refitAt = 0;
+function refit(frame) {
+  if (demo || manualRect || !rect || !video.videoHeight) return;
+  const height = Math.round(rect.h * video.videoHeight);
+  edgeReads = frame.candles.some(k => k.h >= height - 1 || k.l <= 1) ? edgeReads + 1 : 0;
+  if (edgeReads < 3 || Date.now() < refitAt) return;
+  edgeReads = 0; refitAt = Date.now() + 15000;
+  const found = A.findChart(fullFrame(), V);
+  if (found) rect = found.rect;
+}
+
+/* Recorte do gráfico, reduzido, para a IA olhar. */
+function chartImage() {
+  if (demo || !stream || !rect || !video.videoWidth) return '';
+  const W = video.videoWidth, H = video.videoHeight;
+  const w = rect.w * W, h = rect.h * H, k = Math.min(1, 896 / w);
+  if (w < 40 || h < 40) return '';
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(video, rect.x * W, rect.y * H, w, h, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+
 /* ---------- demonstração ---------- */
 function stopDemo() {
   if (!demo) return;
@@ -297,6 +323,21 @@ function record(list) {
   if (!document.querySelector('[data-page=history]').hidden) renderHistory();
 }
 
+let lastCandles = [];
+function snapshot() {
+  const s = !demo && STATS?.timeframes?.[settings.tf];
+  return {
+    view: lastView, candles: lastView?.analysis ? lastCandles : [], voteNames: Object.fromEntries(Object.entries(E.VOTE_INFO).map(([k, [name]]) => [k, name])),
+    settings: demo ? { ...settings, asset: 'demonstração (preços inventados)' } : settings,
+    measured: s ? (settings.mode === 'sempre' ? s.all : s.test)?.rate : null, now: Date.now() / 1000 + (demo ? 0 : settings.offset)
+  };
+}
+function speak(text) {
+  if (!settings.voice || !window.speechSynthesis) return;
+  const say = new SpeechSynthesisUtterance(text.replace(/[*#_]/g, '').slice(0, 700));
+  say.lang = 'pt-BR'; speechSynthesis.cancel(); speechSynthesis.speak(say);
+}
+
 function tick() {
   const started = performance.now();
   if (!demo && source && !stream && !connecting && !searching && Date.now() > reconnectAt) reconnect();
@@ -306,7 +347,7 @@ function tick() {
   if (frame) {
     health.leituras++;
     health.velas = frame.quality.count;
-    if (frame.quality.ok) { health.boas++; badSince = 0; }
+    if (frame.quality.ok) { health.boas++; badSince = 0; lastCandles = frame.candles.slice(0, -1); refit(frame); }
     else {
       health.recusadas++; health.ultimoMotivo = frame.quality.reason;
       if (!badSince) badSince = Date.now();
@@ -343,7 +384,9 @@ function render(v) {
   text('[data-side-text]', v.side === 'CALL' ? 'CALL ▲' : v.side === 'PUT' ? 'PUT ▼' : 'AGUARDAR');
   text('[data-title]', v.title);
   if (!source && !demo) $('compact').querySelector('[data-title]').textContent = 'CLIQUE NO ROBÔ PARA CONECTAR';
-  text('[data-clock]', clockText(v.left));
+  text('[data-clock]', clockText(Math.ceil(v.buy.left)));
+  text('[data-expiry]', new Date(v.buy.expiry * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+  text('[data-close]', clockText(Math.ceil(v.left)));
   text('[data-market]', demo ? 'DEMONSTRAÇÃO' : `${settings.asset} · ${settings.tf}`);
   text('[data-win]', String(stats.win));
   text('[data-loss]', String(stats.loss));
@@ -433,6 +476,7 @@ window.addEventListener('unhandledrejection', e => { health.errosDeTela++; api.l
 api.onCommand((name, data) => {
   if (name === 'view') setView(data);
   if (name === 'click-through') $('ghost').hidden = !data;
+  if (name === 'ai-chunk') window.NexusChat.chunk(data);
 });
 
 (async function start() {
@@ -440,6 +484,7 @@ api.onCommand((name, data) => {
   settings = boot.settings; events = boot.events; health.linhasIgnoradas = boot.rejected;
   robot($('orb')); robot($('orb2'));
   paintSettings();
+  window.NexusChat.init({ api, save, snapshot, speak, image: chartImage, settings: () => settings });
   document.body.dataset.view = settings.view;
   try { audio = new AudioContext(); } catch { /* sem som */ }
   if (boot.smoke) return window.nexusSmoke();
@@ -481,6 +526,10 @@ window.nexusSmoke = async () => {
     await api.smokeBroker(); health.velas = 0;
     step('reconecta quando ela volta', await until(() => stream && lastView?.analysis && health.velas >= 30, 40000), { situacao: lastView?.title });
     setTab('signal'); await wait(500); await api.smokeShot('6-sinal-capturado');
+    setTab('ai'); $('analyzeNow').click();
+    step('a IA responde sobre o gráfico', await until(() => /IA de teste/.test($('chat').textContent) && !$('send').hidden, 20000),
+      { resposta: $('chat').textContent.slice(-160), estado: $('aiStatus').textContent });
+    await api.smokeShot('9-ia');
     setTab('settings'); await api.smokeShot('7-ajustes');
     setTab('health'); renderHealth(); await api.smokeShot('8-saude');
     step('sem erros de tela', health.errosDeTela === 0, { erros: health.errosDeTela });

@@ -17,7 +17,8 @@
   </div>
   <button id="orb" class="orb" title="Abrir painel" aria-label="Abrir painel"></button>
   <div class="side" data-side-text>AGUARDAR</div>
-  <div class="line"><b data-clock>00:00</b> <span data-market></span></div>
+  <div class="line times"><span>compra</span> <b data-clock>00:00</b> <span>· expira</span> <b data-expiry>--:--</b></div>
+  <div class="small" data-market></div>
   <div class="small" data-title>AGUARDANDO A CORRETORA</div>
   <div class="score"><span class="up">WIN <b data-win>0</b></span><span class="down">LOSS <b data-loss>0</b></span></div>
 </section>
@@ -34,6 +35,7 @@
   <nav role="tablist">
     <button role="tab" data-tab="signal" aria-selected="true">Sinal</button>
     <button role="tab" data-tab="connect">Conexão</button>
+    <button role="tab" data-tab="ai">IA</button>
     <button role="tab" data-tab="history">Histórico</button>
     <button role="tab" data-tab="settings">Ajustes</button>
     <button role="tab" data-tab="health">Saúde</button>
@@ -46,10 +48,12 @@
         <div>
           <div class="small" data-title>AGUARDANDO A CORRETORA</div>
           <div class="side" data-side-text>AGUARDAR</div>
-          <div class="line"><b data-clock>00:00</b> <span data-market></span></div>
+          <div class="line times"><span>compra</span> <b data-clock>00:00</b> <span>· expira</span> <b data-expiry>--:--</b></div>
+          <div class="small"><span data-market></span> · vela fecha em <span data-close>00:00</span></div>
         </div>
       </div>
       <p id="detail" class="detail">Conecte a janela da corretora.</p>
+      <button id="askAi">Analisar com a IA</button>
       <p id="below" class="warn" hidden>Estimativa abaixo do empate para o seu payout.</p>
       <button id="resume" class="primary" hidden>Retomar após a pausa</button>
       <button id="goConnect" class="primary">Conectar a corretora</button>
@@ -93,6 +97,19 @@
       <label class="check"><input id="autoConnect" type="checkbox"> Conectar sozinho quando o programa abrir</label>
     </div>
 
+    <div class="page" data-page="ai" hidden>
+      <div class="aiTop"><span id="aiStatus" class="pill">verificando…</span><button id="aiRefresh" class="icon" title="Verificar a IA de novo" aria-label="Verificar a IA de novo">↻</button></div>
+      <button id="aiInstall" class="primary" hidden>Instalar o Ollama (grátis)</button>
+      <button id="analyzeNow" class="primary">Analisar o gráfico agora</button>
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <form id="ask" class="ask">
+        <input id="question" maxlength="400" placeholder="Pergunte sobre o gráfico…" autocomplete="off" aria-label="Sua pergunta">
+        <button id="send" type="submit">Enviar</button>
+        <button id="stop" type="button" hidden>Parar</button>
+      </form>
+      <p id="aiHelp" class="hint">A IA roda no seu computador.</p>
+    </div>
+
     <div class="page" data-page="history" hidden>
       <div class="buttons"><button id="export">Exportar planilha</button><button id="archive">Arquivar histórico</button></div>
       <table><thead><tr><th>Hora</th><th>Ativo</th><th>Tempo</th><th>Sinal</th><th>Resultado</th></tr></thead><tbody id="history"></tbody></table>
@@ -114,6 +131,13 @@
         <label>Parar após perdas seguidas<input id="maxStreak" type="number" min="1" max="20"></label>
         <label>Parar após perdas no dia<input id="maxDay" type="number" min="1" max="100"></label>
         <label>Ajuste do relógio (s)<input id="offset" type="number" min="-30" max="30" step="0.5"></label>
+        <label>Compra fecha quantos segundos antes de expirar (0 = automático)<input id="buyLead" type="number" min="0" max="900"></label>
+        <p class="hint">Automático: 30 s em M1 e M5; 5 min em M15 e H1. Compare com o relógio de compra da corretora.</p>
+      </div>
+      <div class="box">
+        <h3>Inteligência artificial</h3>
+        <label>Modelo<select id="aiModel"><option value="">Automático</option></select></label>
+        <label class="check"><input id="aiImage" type="checkbox"> A IA também olha a imagem do gráfico (mais lenta)</label>
       </div>
       <p class="hint">Ctrl+Shift+N: o clique atravessa o robô. Ctrl+Shift+H: oculta ou mostra.</p>
     </div>
@@ -136,7 +160,9 @@
 <script src="../core/settings.js"></script>
 <script src="../core/pipeline.js"></script>
 <script src="../core/autodetect.js"></script>
+<script src="../core/context.js"></script>
 <script src="demo.js"></script>
+<script src="chat.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

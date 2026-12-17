@@ -10,6 +10,18 @@ Não pede senha, não envia ordens e não manda imagens para nenhum servidor.
 3. Abra o NexusAI. Se houver uma única corretora reconhecida, ele conecta sozinho; senão, clique no robô e escolha a janela.
 4. No painel, deixe **ativo, tempo e payout iguais aos da corretora**. Eles ainda não são lidos automaticamente.
 
+## Horários
+
+O relógio do robô segue a regra de compra da IQ Option: mostra quanto falta para a compra fechar e o horário
+de expiração. A antecedência é de 30 s em M1 e M5 e de 5 min em M15 e H1 (ajustável em *Ajustes*).
+A regra de M1 foi conferida na tela da corretora; as outras ainda não.
+
+## IA de conversa (opcional)
+
+A aba **IA** usa o [Ollama](https://ollama.com/download) no próprio computador, com o modelo `gemma3`.
+A IA recebe os números que o robô calculou e, se o modelo enxergar, o recorte do gráfico. Nada sai da máquina.
+Sem o Ollama, a aba mostra a leitura escrita pelo próprio robô. A IA pode errar.
+
 Atalhos: `Ctrl+Shift+N` o clique atravessa o robô · `Ctrl+Shift+H` oculta ou mostra.
 
 ## Fluxo dos dados
@@ -24,6 +36,7 @@ janela da corretora → captura → área do gráfico → velas → controle de 
 | Leitura das velas e análise (mesmas do robô web) | `../robo/src/vision.js`, `../robo/src/engine.js` |
 | Achar o gráfico na janela | `core/autodetect.js` |
 | Sincronia, sinal e resultado | `core/pipeline.js` |
+| Resumo para a IA e conversa com o Ollama | `core/context.js`, `core/ai.js`, `ui/chat.js` |
 | Contrato dos eventos, placar, limites, CSV | `core/journal.js` |
 | Gravação em disco | `core/store.cjs` |
 
