@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080e1b">
-<meta name="description" content="Central oficial de downloads do NexusAI Desktop para Windows.">
-<title>Download | NexusAI Desktop</title>
+<meta name="description" content="Download do NexusAI Robô para Windows.">
+<title>Download | NexusAI Robô</title>
 <style>
 :root{color-scheme:dark;--bg:#080e1b;--panel:#111c2e;--line:#24334b;--text:#f1f5ff;--muted:#a9bad1;--cyan:#66e7f9;--green:#69f0ae}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:16px/1.6 system-ui,sans-serif;background:radial-gradient(ellipse at 75% 0,#172b52 0,transparent 50%),var(--bg);color:var(--text)}a{color:var(--cyan)}a:focus-visible{outline:3px solid var(--cyan);outline-offset:5px}
@@ -21,42 +21,39 @@
     <a href="https://github.com/DanielSolizDS/NexusAI">Repositório oficial ↗</a>
   </nav>
   <header class="hero">
-    <div class="eyebrow">Central oficial de downloads · Windows x64</div>
-    <h1>Seu NexusAI.<br><span>No seu desktop.</span></h1>
-    <p>Plataforma experimental de análise de mercado, scanner e operações simuladas. Baixe a versão disponível e acompanhe a evolução do aplicativo.</p>
+    <div class="eyebrow">Download oficial · Windows 64 bits</div>
+    <h1>NexusAI Robô.<br><span>No seu desktop.</span></h1>
+    <p>Um robozinho flutuante que lê o gráfico da corretora na sua tela e mostra CALL, PUT ou AGUARDAR. Não pede sua senha e não envia ordens.</p>
   </header>
   <section class="cards" aria-label="Versões disponíveis">
     <article class="card primary" style="grid-column:1/-1">
-      <span class="badge pending">NOVO · EXPERIMENTAL</span>
-      <h2>NexusAI Robô CALL / PUT</h2>
-      <p class="meta">Chrome ou Edge no computador · um arquivo · M1, M5, M15 e H1</p>
-      <p>Painel que fica por cima da corretora e lê as velas na tela. Não envia ordens. Nos testes com preços reais o acerto ficou entre 49% e 54%, abaixo do necessário para lucrar com payout de 80%.</p>
-      <a class="btn" href="robo/">Abrir o robô</a>
-      <p class="note"><a href="robo/NexusAI-Robo.html" download>Baixar NexusAI-Robo.html para o PC</a></p>
-    </article>
-    <article class="card primary">
-      <span class="badge">✓ PORTÁTIL VALIDADO EM CI</span>
-      <h2>NexusAI Desktop portátil</h2>
-      <p class="meta">Prévia 0.1.0 · Windows x64 · ZIP · dezembro de 2026</p>
-      <p>Execute sem instalador. Inclui o aplicativo e o runtime necessário. O SHA-256 está disponível separadamente. Prévia sem assinatura digital.</p>
-      <a class="btn" href="https://github.com/DanielSolizDS/NexusAI/releases/download/desktop-v0.1.0-preview.1/NexusAI-Portable-x64.zip">Baixar versão portátil ↓</a>
-      <p class="note">Download público direto, sem login. <a href="https://github.com/DanielSolizDS/NexusAI/releases/download/desktop-v0.1.0-preview.1/SHA256SUMS.txt">Verificar SHA-256</a>.</p>
+      <span class="badge">RECOMENDADO</span>
+      <h2>Instalar no Windows</h2>
+      <p class="meta">Versão 1.0.0 · 116 MB</p>
+      <p>Instalador em português, com atalho na área de trabalho. Ao abrir, aparece direto o robozinho.</p>
+      <a class="btn" href="https://github.com/DanielSolizDS/NexusAI/releases/download/robo-v1.0.0/NexusAI-Robo-Setup-x64.exe">Baixar instalador ↓</a>
+      <p class="note">O instalador não tem assinatura digital, então o Windows pode mostrar um aviso. <a href="https://github.com/DanielSolizDS/NexusAI/releases/download/robo-v1.0.0/SHA256SUMS.txt">Conferir o SHA-256</a>.</p>
     </article>
     <article class="card">
-      <span class="badge">✓ INSTALADOR VALIDADO EM CI</span>
-      <h2>Instalador Windows</h2>
-      <p class="meta">Prévia 0.1.0 · Windows x64 · EXE</p>
-      <p>Instalador em português com assistente de instalação, atalhos e desinstalação. Testado no Windows com o runtime auditado. Prévia sem assinatura digital.</p>
-      <a class="btn" href="https://github.com/DanielSolizDS/NexusAI/releases/download/desktop-v0.1.0-preview.1/NexusAI-Setup-x64.exe">Baixar instalador Windows ↓</a>
-      <p class="note">Download direto do EXE se precisar conferir a integridade: <a href="https://github.com/DanielSolizDS/NexusAI/releases/download/desktop-v0.1.0-preview.1/SHA256-INSTALLER.txt">SHA-256 do instalador</a>.</p>
+      <h2>Versão portátil</h2>
+      <p class="meta">ZIP · 163 MB · sem instalar</p>
+      <p>Extraia todo o ZIP em uma pasta e abra <code>NexusAI.exe</code>.</p>
+      <a class="btn" href="https://github.com/DanielSolizDS/NexusAI/releases/download/robo-v1.0.0/NexusAI-Robo-Portable-x64.zip">Baixar ZIP ↓</a>
+    </article>
+    <article class="card">
+      <h2>No navegador</h2>
+      <p class="meta">Chrome ou Edge · sem instalar</p>
+      <p>A versão web do robô, com painel que fica por cima da corretora.</p>
+      <a class="btn" href="robo/">Abrir o robô</a>
+      <p class="note"><a href="robo/NexusAI-Robo.html" download>Baixar em um arquivo</a></p>
     </article>
   </section>
   <section class="info" aria-label="Instruções">
-    <article class="box"><h2>Como abrir a versão portátil</h2><ol><li>Baixe o ZIP portátil.</li><li>Confira o SHA-256 do arquivo <code>NexusAI-Portable-x64.zip</code> com o valor de <a href="https://github.com/DanielSolizDS/NexusAI/releases/download/desktop-v0.1.0-preview.1/SHA256SUMS.txt">SHA256SUMS.txt</a>.</li><li>Extraia todo o ZIP em uma pasta de sua escolha.</li><li>Abra <code>NexusAI.exe</code> dentro dessa pasta.</li></ol></article>
-    <article class="box"><h2>Compatibilidade e confiança</h2><ul><li>Windows de 64 bits, com suporte a Electron.</li><li>Conexão com a internet para dados públicos.</li><li>Não exige instalação separada de Node.js ou Python para a prévia portátil.</li><li>Confira a origem e o hash antes de executar; não desative proteções do Windows.</li></ul><p><a href="https://github.com/DanielSolizDS/NexusAI/actions/runs/47844008852">Consultar testes ↗</a></p></article>
+    <article class="box"><h2>Como usar</h2><ol><li>Abra a corretora, faça o login nela e deixe o gráfico em modo velas.</li><li>Abra o NexusAI. Se ele não conectar sozinho, clique no robô e escolha a janela.</li><li>Coloque o mesmo ativo, tempo e payout que estão na corretora.</li><li>Não minimize a janela da corretora.</li></ol></article>
+    <article class="box"><h2>O que foi testado</h2><ul><li>Abrir, conectar a uma janela de gráfico de teste, reconectar, instalar e desinstalar em Windows.</li><li>Ainda não testado com a tela real de cada corretora.</li></ul><p><a href="https://github.com/DanielSolizDS/NexusAI/releases/tag/robo-v1.0.0">Notas da versão ↗</a></p></article>
   </section>
-  <aside class="alert"><strong>Importante:</strong> Esta é uma prévia experimental. A plataforma não envia ordens reais, não garante resultados financeiros e não deve ser utilizada para depósitos ou negociação real. O novo instalador Inno Setup foi validado em CI; a rota legada Electron Builder continua bloqueada pela auditoria.</aside>
-  <footer><span>© NexusAI · Desktop Preview</span><a href="https://github.com/DanielSolizDS/NexusAI/blob/main/docs/NEXUSAI-IMPLEMENTATION-BACKLOG.md">Acompanhar desenvolvimento ↗</a></footer>
+  <aside class="alert"><strong>Importante:</strong> não há garantia de acerto nem de lucro. Nos testes com preços reais o acerto ficou entre 49% e 54%, sem vantagem comprovada sobre o payout. Use a conta de demonstração. A CVM determinou a suspensão da oferta da IQ Option no Brasil.</aside>
+  <footer><span>© NexusAI</span><a href="https://github.com/DanielSolizDS/NexusAI/tree/main/app">Código do aplicativo ↗</a></footer>
 </main>
 </body>
 </html>
