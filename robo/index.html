@@ -528,7 +528,7 @@ function shiftBetween(prev, cur) {
   return bestErr < 0.5 ? best : -1;
 }
 
-const api = { extractCandles, classify, shiftBetween };
+const api = { extractCandles, classify, removeLines, quality, shiftBetween };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.NexusVision = api;
 })(typeof self !== 'undefined' ? self : this);

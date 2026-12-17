@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; script-src 'self'; style-src 'self'">
+<title>NexusAI Robô</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="azul" data-view="compact" data-side="AGUARDAR">
+
+<!-- Modo robozinho -->
+<section id="compact" class="card">
+  <div class="bar drag">
+    <span class="brand" data-name>Nexus</span>
+    <button class="icon" data-do="panel" title="Abrir painel" aria-label="Abrir painel">⤢</button>
+    <button class="icon" data-do="hide" title="Ocultar (Ctrl+Shift+H)" aria-label="Ocultar">–</button>
+  </div>
+  <button id="orb" class="orb" title="Abrir painel" aria-label="Abrir painel"></button>
+  <div class="side" data-side-text>AGUARDAR</div>
+  <div class="line"><b data-clock>00:00</b> <span data-market></span></div>
+  <div class="small" data-title>AGUARDANDO A CORRETORA</div>
+  <div class="score"><span class="up">WIN <b data-win>0</b></span><span class="down">LOSS <b data-loss>0</b></span></div>
+</section>
+
+<!-- Painel -->
+<section id="panel" class="card">
+  <header class="bar drag">
+    <span class="brand" data-name>Nexus</span>
+    <span id="status" class="pill">sem janela</span>
+    <button class="icon" data-do="compact" title="Só o robozinho" aria-label="Só o robozinho">⤡</button>
+    <button class="icon" data-do="hide" title="Ocultar (Ctrl+Shift+H)" aria-label="Ocultar">–</button>
+    <button class="icon close" data-do="quit" title="Sair" aria-label="Sair">✕</button>
+  </header>
+  <nav role="tablist">
+    <button role="tab" data-tab="signal" aria-selected="true">Sinal</button>
+    <button role="tab" data-tab="connect">Conexão</button>
+    <button role="tab" data-tab="history">Histórico</button>
+    <button role="tab" data-tab="settings">Ajustes</button>
+    <button role="tab" data-tab="health">Saúde</button>
+  </nav>
+
+  <main>
+    <div class="page" data-page="signal">
+      <div class="hero box">
+        <div class="orb small-orb" id="orb2"></div>
+        <div>
+          <div class="small" data-title>AGUARDANDO A CORRETORA</div>
+          <div class="side" data-side-text>AGUARDAR</div>
+          <div class="line"><b data-clock>00:00</b> <span data-market></span></div>
+        </div>
+      </div>
+      <p id="detail" class="detail">Conecte a janela da corretora.</p>
+      <p id="below" class="warn" hidden>Estimativa abaixo do empate para o seu payout.</p>
+      <button id="resume" class="primary" hidden>Retomar após a pausa</button>
+      <button id="goConnect" class="primary">Conectar a corretora</button>
+
+      <div class="row3">
+        <label>Ativo<input id="asset" list="assets" maxlength="40"></label>
+        <label>Tempo<select id="tf"><option>M1</option><option>M5</option><option>M15</option><option>H1</option></select></label>
+        <label>Payout %<input id="payout" type="number" min="1" max="500"></label>
+      </div>
+      <datalist id="assets">
+        <option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>AUD/USD</option><option>EUR/USD (OTC)</option>
+        <option>BTC/USD</option><option>ETH/USD</option><option>Ouro</option>
+      </datalist>
+      <p class="hint">Use o mesmo ativo, tempo e payout que estão na corretora.</p>
+
+      <div class="score box"><span class="up">WIN <b data-win>0</b></span><span class="down">LOSS <b data-loss>0</b></span><span>Acerto hoje <b id="rate">–</b></span></div>
+
+      <div class="box">
+        <h3>Leitura do mercado</h3>
+        <p id="summary" class="small">Sem velas ainda.</p>
+        <div id="votes" class="chips"></div>
+      </div>
+      <p id="measured" class="hint"></p>
+    </div>
+
+    <div class="page" data-page="connect" hidden>
+      <div class="buttons">
+        <button id="scan" class="primary">Procurar janelas</button>
+        <button id="demo">Ver demonstração</button>
+      </div>
+      <p id="connectHint" class="hint">Abra a corretora, faça o login nela e depois escolha a janela aqui. O NexusAI nunca pede a sua senha.</p>
+      <div id="sources" class="sources"></div>
+      <div id="stage" hidden>
+        <div class="previewWrap"><canvas id="preview"></canvas><div id="selection"></div></div>
+        <div class="buttons">
+          <button id="auto">Achar o gráfico</button>
+          <button id="calibrate">Calibrar cores</button>
+          <button id="disconnect">Desconectar</button>
+        </div>
+      </div>
+      <label class="check"><input id="autoConnect" type="checkbox"> Conectar sozinho quando o programa abrir</label>
+    </div>
+
+    <div class="page" data-page="history" hidden>
+      <div class="buttons"><button id="export">Exportar planilha</button><button id="archive">Arquivar histórico</button></div>
+      <table><thead><tr><th>Hora</th><th>Ativo</th><th>Tempo</th><th>Sinal</th><th>Resultado</th></tr></thead><tbody id="history"></tbody></table>
+      <p id="empty" class="hint">Nenhum sinal gravado ainda.</p>
+    </div>
+
+    <div class="page" data-page="settings" hidden>
+      <div class="box">
+        <h3>Seu robô</h3>
+        <label>Nome<input id="robotName" maxlength="20"></label>
+        <label>Cor<select id="theme"><option value="azul">Neon azul</option><option value="roxo">Roxo</option><option value="verde">Verde</option></select></label>
+        <label>Transparência<input id="opacity" type="range" min="0.4" max="1" step="0.05"></label>
+        <label class="check"><input id="sound" type="checkbox"> Som no sinal</label>
+        <label class="check"><input id="voice" type="checkbox"> Aviso falado</label>
+      </div>
+      <div class="box">
+        <h3>Sinais e proteção</h3>
+        <label>Modo<select id="mode"><option value="forte">Só sinais fortes</option><option value="sempre">Toda vela (mais arriscado)</option></select></label>
+        <label>Parar após perdas seguidas<input id="maxStreak" type="number" min="1" max="20"></label>
+        <label>Parar após perdas no dia<input id="maxDay" type="number" min="1" max="100"></label>
+        <label>Ajuste do relógio (s)<input id="offset" type="number" min="-30" max="30" step="0.5"></label>
+      </div>
+      <p class="hint">Ctrl+Shift+N: o clique atravessa o robô. Ctrl+Shift+H: oculta ou mostra.</p>
+    </div>
+
+    <div class="page" data-page="health" hidden>
+      <div class="box"><h3>Saúde dos dados</h3><dl id="health"></dl></div>
+      <div class="buttons"><button id="copyDiag" class="primary">Copiar diagnóstico</button><button id="openData">Abrir pasta de dados</button></div>
+      <p class="hint">Se algo der errado, copie o diagnóstico e cole na conversa. Ele não inclui imagens da sua tela.</p>
+    </div>
+  </main>
+  <footer>Não envia ordens. Não garante lucro. Use a conta de demonstração.</footer>
+</section>
+
+<div id="ghost" hidden>clique atravessa · Ctrl+Shift+N</div>
+
+<script src="../shared/engine.js"></script>
+<script src="../shared/vision.js"></script>
+<script src="../shared/stats.js"></script>
+<script src="../core/journal.js"></script>
+<script src="../core/settings.js"></script>
+<script src="../core/pipeline.js"></script>
+<script src="../core/autodetect.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

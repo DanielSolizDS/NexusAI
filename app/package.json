@@ -1,0 +1,16 @@
+{
+  "name": "nexusai-robo",
+  "productName": "NexusAI Robô",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Robozinho flutuante que lê o gráfico da corretora e mostra CALL, PUT ou AGUARDAR.",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-shared": "node scripts/prepare.js",
+    "start": "node scripts/prepare.js && electron .",
+    "test": "node scripts/prepare.js && node --test test/core.test.js ../robo/tests/robo.test.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.1"
+  }
+}

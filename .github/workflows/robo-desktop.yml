@@ -1,0 +1,80 @@
+name: NexusAI Robo Desktop
+on:
+  push:
+    branches: [robo-desktop, main]
+    paths: ['app/**', 'robo/src/**', '.github/workflows/robo-desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: robo-desktop-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
+      - run: npm ci --no-fund
+      - name: Unit tests
+        run: npm test
+      - name: Download pinned Electron binary
+        shell: pwsh
+        run: ./node_modules/.bin/install-electron.cmd
+      - name: Build, open the app, install and uninstall
+        shell: pwsh
+        run: ./scripts/build.ps1
+      - name: Keep screenshots and test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: teste-windows
+          path: app/out/test
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexusai-robo-windows
+          path: |
+            app/out/NexusAI-Robo-Setup-x64.exe
+            app/out/NexusAI-Robo-Portable-x64.zip
+            app/out/SHA256SUMS.txt
+          if-no-files-found: error
+
+  release:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexusai-robo-windows
+          path: dist
+      - name: Publish the tested files
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version app/package.json)
+          tag="robo-v$version"
+          (cd dist && sha256sum --check --strict <(tr -d '\r' < SHA256SUMS.txt))
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::$tag already published; bump app/package.json version to publish a new one."
+            exit 0
+          fi
+          gh release create "$tag" dist/NexusAI-Robo-Setup-x64.exe dist/NexusAI-Robo-Portable-x64.zip dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "NexusAI Robo $version" \
+            --notes "Robozinho flutuante para Windows 64 bits: le o grafico da corretora na tela e mostra CALL, PUT ou AGUARDAR. Nao pede senha e nao envia ordens. Sem assinatura digital. Nao ha garantia de acerto nem de lucro. Aberto, testado, instalado e desinstalado em Windows: https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
