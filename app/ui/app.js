@@ -538,6 +538,8 @@ window.nexusSmoke = async () => {
     report.error = String(e.message || e);
     report.hint = $('connectHint').textContent;
     report.log = await api.logTail();
+    // O que o programa capturou (a corretora de mentira), para reproduzir a falha fora do Windows.
+    if (stream && video.videoWidth) { fullFrame(); report.quadro = grab.toDataURL('image/png'); }
     await api.smokeShot('falha').catch(() => {});
   }
   await api.smokeDone(report);
